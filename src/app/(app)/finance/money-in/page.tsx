@@ -214,7 +214,7 @@ export default function MoneyInPage() {
             toast({
               variant: 'destructive',
               title: 'Transaction corrected, but booking not updated',
-              description: 'The finance record was fixed, but the booking's payment ledger failed to update. Contact an admin.',
+              description: "The finance record was fixed, but the booking's payment ledger failed to update. Contact an admin.",
             });
             return;
           }
