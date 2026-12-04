@@ -41,7 +41,7 @@ export function cleanFilenamePart(s: string): string {
 
 /**
  * Build a safe, descriptive filename with a given extension, e.g.
- *   SkyVisa-Booking-Ravi-Kumar-2026-07-15.pdf
+ *   UnfoldMaps-Booking-Ravi-Kumar-2026-07-15.pdf
  * Shared by pdfFilename() below and the Other Format .docx export.
  */
 export function safeFilename(label: string, subject: string | undefined, ext: string): string {
@@ -52,7 +52,7 @@ export function safeFilename(label: string, subject: string | undefined, ext: st
 
 /**
  * Voucher-specific filename, e.g. "Taj-Palace-MR-SUYASH-KATARIA.docx" — no
- * "SkyVisa"/date noise, just the hotel name (falling back to the generic
+ * brand/date noise, just the hotel name (falling back to the generic
  * "Hotel-Voucher" label when the booking has none) and the guest name, so
  * the file is identifiable by itself once downloaded.
  */
@@ -69,7 +69,7 @@ export function voucherPdfTitle(hotelName: string | undefined, clientName: strin
 
 /**
  * Build a safe, descriptive PDF filename, e.g.
- *   SkyVisa-Booking-Ravi-Kumar-2026-07-15.pdf
+ *   UnfoldMaps-Booking-Ravi-Kumar-2026-07-15.pdf
  */
 export function pdfFilename(label: string, subject?: string): string {
   return safeFilename(label, subject, 'pdf');

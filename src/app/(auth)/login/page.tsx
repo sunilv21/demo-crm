@@ -122,6 +122,11 @@ export default function LoginPage() {
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sign In
             </Button>
+            <div className="text-center">
+              <Link href="/reset-password" className="text-sm text-white/70 hover:text-white">
+                Forgot password?
+              </Link>
+            </div>
           </form>
         </Form>
       </CardContent>

@@ -1,4 +1,4 @@
-# Sky Visa CRM — Schema & Architecture Improvement Suggestions
+﻿# Unfold Maps CRM — Schema & Architecture Improvement Suggestions
 
 **Companion to:** `DATABASE_SCHEMA.md` (v1.2)
 **Date:** July 13, 2026

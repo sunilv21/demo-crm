@@ -4,7 +4,7 @@ import { PlaceHolderImages } from './placeholder-images';
 export const mockUser: User = {
   id: 'user-1',
   name: 'Alex Doe',
-  email: 'alex.doe@skyvisa.com',
+  email: 'alex.doe@unfoldmaps.com',
   avatar: PlaceHolderImages.find(p => p.id === 'user1')?.imageUrl || '',
   role: 'admin',
 };

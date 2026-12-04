@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sky Visa CRM - Schema & Architecture Improvement Suggestions</title>
+    <title>Unfold Maps CRM - Schema & Architecture Improvement Suggestions</title>
     <style>
         * {
             margin: 0;
@@ -215,7 +215,7 @@
 <body>
 <div class="container">
 <div class="toc"><h3>Contents</h3><ul><li><a href="#1-money-model-deriveonread-vs-a-real-ledger">1. Money model — derive-on-read vs. a real ledger</a></li><li><a href="#2-reconciliation-make-financetxnid-do-its-job">2. Reconciliation: make `financeTxnId` do its job</a></li><li><a href="#3-agent-revenue-attribution-close-the-edge-cases">3. Agent revenue attribution — close the edge cases</a></li><li><a href="#4-denormalization-drift">4. Denormalization drift</a></li><li><a href="#5-serverside-integrity-the-real-gap">5. Server-side integrity (the real gap)</a></li><li><a href="#6-indexes-query-cost">6. Indexes &amp; query cost</a></li><li><a href="#7-subcollections-for-unbounded-arrays">7. Subcollections for unbounded arrays</a></li><li><a href="#8-refund-cancellation-as-a-firstclass-flow">8. Refund / cancellation as a first-class flow</a></li><li><a href="#9-consolidate-role-capability-definitions">9. Consolidate "role capability" definitions</a></li><li><a href="#10-naming-schema-hygiene-lowrisk-cleanups">10. Naming &amp; schema hygiene (low-risk cleanups)</a></li><li><a href="#how-the-data-is-stored-current-vs-recommended">How the data is stored — current vs. recommended</a></li><li><a href="#benefits-at-a-glance">Benefits at a glance</a></li><li><a href="#priority-summary">Priority summary</a></li></ul></div>
-<h1 id="sky-visa-crm-schema-architecture-improvement-suggestions">Sky Visa CRM — Schema &amp; Architecture Improvement Suggestions</h1>
+<h1 id="unfold-maps-crm-schema-architecture-improvement-suggestions">Unfold Maps CRM — Schema &amp; Architecture Improvement Suggestions</h1>
 <p><strong>Companion to:</strong>  <code>DATABASE_SCHEMA.md</code>  (v1.2) <strong>Date:</strong> July 13, 2026 <strong>Scope:</strong> Better approaches and future fixes for the data model, money flow, security, and integrity. Nothing here is a bug report — the app works today. These are the higher-leverage changes to make it robust as data grows.</p>
 <p>Each item is tagged with <strong>Priority</strong> (P1 = do soon / correctness-adjacent, P2 = worth doing, P3 = nice-to-have) and <strong>Effort</strong> (S / M / L).</p>
 <hr>

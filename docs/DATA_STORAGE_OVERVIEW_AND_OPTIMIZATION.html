@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sky Visa CRM - Data Storage Overview & Optimization</title>
+    <title>Unfold Maps CRM - Data Storage Overview & Optimization</title>
     <style>
         * {
             margin: 0;
@@ -215,7 +215,7 @@
 <body>
 <div class="container">
 <div class="toc"><h3>Contents</h3><ul><li><a href="#how-firestore-actually-bills-you-so-the-advice-makes-sense">How Firestore actually bills you (so the advice makes sense)</a></li><li><a href="#part-1-complete-inventory-of-stored-data-toplevel-collections">Part 1 — Complete inventory of stored data (top-level collections)</a></li><li><a href="#part-2-percollection-storage-readwrite-extra-tech-and-whether-to-change">Part 2 — Per-collection: storage, read/write, extra tech, and whether to change</a></li><li><a href="#part-3-extra-technology-to-add-crosscutting-ranked-by-payoff">Part 3 — Extra technology to add (cross-cutting), ranked by payoff</a></li><li><a href="#part-4-dead-schema-to-prune-documentation-debt">Part 4 — Dead schema to prune (documentation debt)</a></li><li><a href="#part-5-recommended-sequence">Part 5 — Recommended sequence</a></li></ul></div>
-<h1 id="sky-visa-crm-data-storage-overview-optimization-guide">Sky Visa CRM — Data Storage Overview &amp; Optimization Guide</h1>
+<h1 id="unfold-maps-crm-data-storage-overview-optimization-guide">Unfold Maps CRM — Data Storage Overview &amp; Optimization Guide</h1>
 <p><strong>Companion to:</strong>  <code>DATABASE_SCHEMA.md</code>  (v1.2) and  <code>SCHEMA_IMPROVEMENT_SUGGESTIONS.md</code>  <strong>Date:</strong> July 13, 2026 <strong>Purpose:</strong> One place that shows <strong>everything actually stored</strong> (every top-level collection + its document form as used by the code), and then — for each collection — concrete ways to <strong>cut storage, cut read/write cost, and what extra tech to add</strong>, plus which collections should change.</p>
 <div class="info-box"><strong>Verified against code, not just docs.</strong> The collections below are the ones the app actually reads/writes ( <code>collection(firestore, '…')</code>  /  <code>FINANCE_COLLECTIONS</code> ). Six collections that appear in older schema docs —  <code>process_tracking</code> ,  <code>customer_statuses</code> ,  <code>roles</code> ,  <code>audit_logs</code> ,  <code>error_logs</code> ,  <code>login_attempts</code>  — are <strong>not used anywhere in the code</strong>. See §4 (Dead schema).</div>
 <hr>

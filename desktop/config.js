@@ -1,5 +1,5 @@
 // ----------------------------------------------------------------------------
-// Sky Visa CRM Desktop — Configuration
+// Unfold Maps CRM Desktop — Configuration
 // ----------------------------------------------------------------------------
 // Edit APP_URL below to your deployed production URL. Whenever you push code
 // changes to GitHub and your hosting provider redeploys, this app will load
@@ -16,7 +16,7 @@ module.exports = {
   // Production URL the desktop app loads. Vercel auto-deploys on git push,
   // so any code change you push to GitHub becomes live here without
   // rebuilding the desktop app.
-  APP_URL: 'https://crmskyvisa.vercel.app',
+  APP_URL: 'https://unfoldmaps-crm.vercel.app',
 
   // Optional dev URL — used when DEV_MODE env var is set. Default is the
   // Next.js dev port from your package.json scripts.

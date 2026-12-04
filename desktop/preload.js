@@ -1,4 +1,4 @@
-// Sky Visa CRM — Electron preload.
+// Unfold Maps CRM — Electron preload.
 // Runs before the web page loads, in an isolated context. Exposes a tiny
 // API to the renderer so the web app can subscribe to OS-level screen lock
 // events (used for automatic break / away tracking).

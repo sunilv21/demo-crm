@@ -1,7 +1,7 @@
-# Sky Visa CRM - Database Schema Documentation
+﻿# Unfold Maps CRM - Database Schema Documentation
 
 **Database:** Firebase Firestore (NoSQL Document Database)  
-**Project:** Sky Visa CRM  
+**Project:** Unfold Maps CRM  
 **Schema Version:** 1.3  
 **Last Updated:** July 19, 2026
 

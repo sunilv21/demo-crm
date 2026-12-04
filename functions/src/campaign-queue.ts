@@ -21,7 +21,7 @@ const RETRY_BACKOFF_MINUTES = [2, 5, 10];
 const MAX_ATTEMPTS = 3;
 const BATCH_SIZE = 20;
 // Keep in sync with src/lib/company.ts's COMPANY.name.
-const COMPANY_NAME = 'Sky Tours & Visa Consultant.';
+const COMPANY_NAME = 'Unfold Maps';
 
 interface MailboxDoc {
   displayName: string;

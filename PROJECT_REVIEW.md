@@ -1,4 +1,4 @@
-# Sky Visa CRM — Review, Fixes & Feature Ideas
+﻿# Unfold Maps CRM — Review, Fixes & Feature Ideas
 
 _Audit date: 2026-07-05. A working snapshot of what to fix/update and what could be added next. File/line references are clickable in the editor._
 

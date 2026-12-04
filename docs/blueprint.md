@@ -1,4 +1,4 @@
-# **App Name**: VoyageWise CRM
+﻿# **App Name**: VoyageWise CRM
 
 ## Core Features:
 

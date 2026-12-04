@@ -1,4 +1,4 @@
-# Sky Visa CRM — Data Storage Overview & Optimization Guide
+﻿# Unfold Maps CRM — Data Storage Overview & Optimization Guide
 
 **Companion to:** `DATABASE_SCHEMA.md` (v1.2) and `SCHEMA_IMPROVEMENT_SUGGESTIONS.md`
 **Date:** July 13, 2026

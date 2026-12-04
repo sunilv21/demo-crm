@@ -1,9 +1,9 @@
-{
-  "name": "sky-visa-crm-desktop",
+﻿{
+  "name": "unfold-maps-crm-desktop",
   "version": "1.0.20",
-  "description": "Sky Visa CRM desktop wrapper",
+  "description": "Unfold Maps CRM desktop wrapper",
   "main": "main.js",
-  "author": "Sky Visa",
+  "author": "Unfold Maps",
   "private": true,
   "scripts": {
     "start": "electron .",
@@ -13,8 +13,8 @@
     "publish": "electron-builder --win --publish always"
   },
   "build": {
-    "appId": "com.skyvisa.crm",
-    "productName": "Sky Visa CRM",
+    "appId": "com.unfoldmaps.crm",
+    "productName": "Unfold Maps CRM",
     "files": [
       "main.js",
       "preload.js",
@@ -41,16 +41,16 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Sky Visa CRM",
+      "shortcutName": "Unfold Maps CRM",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
-      "uninstallDisplayName": "Sky Visa CRM"
+      "uninstallDisplayName": "Unfold Maps CRM"
     },
     "publish": [
       {
         "provider": "github",
         "owner": "sunilv21",
-        "repo": "crmskyvisa",
+        "repo": "unfoldmaps-crm",
         "releaseType": "release"
       }
     ]

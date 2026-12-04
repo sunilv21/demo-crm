@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 
-const STORAGE_KEY = 'skyvisa:financeMonthFilter';
+const STORAGE_KEY = 'unfoldmaps:financeMonthFilter';
 
 export interface GlobalMonthFilterContextValue {
   month: string;

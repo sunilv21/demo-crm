@@ -162,7 +162,7 @@ export function ItineraryForm() {
   // Lifted up from OtherFormatPanel so the Format toggle can sit on the same
   // fixed top row as the Brochure/Other Format tabs instead of scrolling
   // away with that panel's own content.
-  const [template, setTemplate] = usePersistedState<OFTemplate>('skyvisa:itinerary-other-format:template', 'classic');
+  const [template, setTemplate] = usePersistedState<OFTemplate>('unfoldmaps:itinerary-other-format:template', 'classic');
   return (
     <>
       <ItineraryStyles />
@@ -226,10 +226,10 @@ function BrochurePanel() {
   // navigated away and back). Saves both the itinerary and the AI call that
   // would otherwise have to be repeated to see it again.
   const [persisted, setPersisted] = usePersistedState<ItineraryState>(
-    'skyvisa:itinerary-brochure:state',
+    'unfoldmaps:itinerary-brochure:state',
     initialItineraryState
   );
-  const [hotels, setHotels] = usePersistedState<HotelRow[]>('skyvisa:itinerary-brochure:hotels', []);
+  const [hotels, setHotels] = usePersistedState<HotelRow[]>('unfoldmaps:itinerary-brochure:hotels', []);
   const [restored, setRestored] = useState(false);
 
   useEffect(() => {

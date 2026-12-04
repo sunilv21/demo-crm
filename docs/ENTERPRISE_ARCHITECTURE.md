@@ -1,7 +1,7 @@
-# Sky Visa CRM - Enterprise Architecture Document
+﻿# Unfold Maps CRM - Enterprise Architecture Document
 
 **Document Version:** 1.1  
-**Project:** Sky Visa CRM  
+**Project:** Unfold Maps CRM  
 **Document Type:** Enterprise Architecture  
 **Target Audience:** Architects, Senior Developers, DevOps Engineers, Technical Leadership  
 **Last Updated:** July 19, 2026  
@@ -42,11 +42,11 @@
 
 ### Document Purpose
 
-This Enterprise Architecture Document provides a comprehensive technical blueprint for the Sky Visa CRM system, a complex multi-domain application integrating Travel Management, Visa Processing, Customer Relationship Management (CRM), Human Resources (HR), Finance, and Collections functionality.
+This Enterprise Architecture Document provides a comprehensive technical blueprint for the Unfold Maps CRM system, a complex multi-domain application integrating Travel Management, Visa Processing, Customer Relationship Management (CRM), Human Resources (HR), Finance, and Collections functionality.
 
 ### System Scope
 
-The Sky Visa CRM is a single-tenant (with multi-tenant migration path) travel agency management system that handles:
+The Unfold Maps CRM is a single-tenant (with multi-tenant migration path) travel agency management system that handles:
 
 - **Travel Management:** Flight bookings, hotel reservations, car rentals, activities
 - **Visa Processing:** Visa applications, document tracking, embassy coordination
@@ -87,7 +87,7 @@ The architecture is designed with multi-tenant migration in mind, including:
 
 ### Business Context
 
-Sky Visa CRM serves travel agencies by providing a unified platform to manage:
+Unfold Maps CRM serves travel agencies by providing a unified platform to manage:
 - Customer relationships from lead to conversion
 - Travel bookings across multiple service types
 - Visa processing workflows
@@ -731,7 +731,7 @@ Organization (1) ──has──> (N) Clients
 
 ### Bounded Contexts
 
-The Sky Visa CRM is organized into the following bounded contexts:
+The Unfold Maps CRM is organized into the following bounded contexts:
 
 #### 1. User Management Context
 
@@ -3950,12 +3950,12 @@ export const updateClient = onCall(async (request) => {
 ```yaml
 openapi: 3.0.0
 info:
-  title: Sky Visa CRM API
+  title: Unfold Maps CRM API
   version: 1.0.0
-  description: API for Sky Visa CRM
+  description: API for Unfold Maps CRM
 
 servers:
-  - url: https://api.skyvisacrm.com/v1
+  - url: https://api.UnfoldMapsCRM.com/v1
     description: Production server
 
 paths:
@@ -4871,7 +4871,7 @@ await logAuditEvent({
 
 ## Conclusion
 
-This Enterprise Architecture Document provides a comprehensive blueprint for the Sky Visa CRM system. The architecture is designed to support the current single-tenant operation while providing a clear path to multi-tenant SaaS transformation.
+This Enterprise Architecture Document provides a comprehensive blueprint for the Unfold Maps CRM system. The architecture is designed to support the current single-tenant operation while providing a clear path to multi-tenant SaaS transformation.
 
 ### Key Takeaways
 

@@ -1,4 +1,4 @@
-# Sky Visa CRM — Desktop App Guide
+﻿# Unfold Maps CRM — Desktop App Guide
 
 Everything you need to know about the desktop wrapper: how it works, how to build the installer, how updates flow, and what to give to users.
 
@@ -6,10 +6,10 @@ Everything you need to know about the desktop wrapper: how it works, how to buil
 
 ## TL;DR
 
-- The desktop app is an **Electron shell** that loads `https://crmskyvisa.vercel.app` in a native window.
+- The desktop app is an **Electron shell** that loads `https://crmUnfoldMaps.vercel.app` in a native window.
 - **Content updates** (UI, features, bug fixes) flow automatically — when you push to GitHub, Vercel redeploys, the desktop app loads the latest content on next launch. No desktop rebuild needed.
 - **Shell updates** (rare — only when the Electron wrapper itself changes) ship via GitHub Releases. You tag a version, a GitHub Action builds the new `.exe`, and installed apps auto-download/install on next launch.
-- The thing you give end-users is one file: `Sky Visa CRM-Setup-X.X.X.exe`. They double-click, click through, done.
+- The thing you give end-users is one file: `Unfold Maps CRM-Setup-X.X.X.exe`. They double-click, click through, done.
 
 ---
 
@@ -20,10 +20,10 @@ Everything you need to know about the desktop wrapper: how it works, how to buil
 │                         End user's machine                            │
 │                                                                       │
 │   ┌─────────────────────────────────────────────────────────────┐    │
-│   │  Sky Visa CRM (Electron app)                                │    │
+│   │  Unfold Maps CRM (Electron app)                                │    │
 │   │  ┌──────────────────────────────────────────────────────┐   │    │
 │   │  │  BrowserWindow (Chromium)                            │   │    │
-│   │  │  loads → https://crmskyvisa.vercel.app               │   │    │
+│   │  │  loads → https://crmUnfoldMaps.vercel.app               │   │    │
 │   │  │                                                      │   │    │
 │   │  │  Talks to:                                           │   │    │
 │   │  │   • Firebase Auth (sign-in)                          │   │    │
@@ -96,7 +96,7 @@ You only do this once — when you first want users to install the app.
 
 ### Step 1 — Make sure the GitHub repo is public
 
-`electron-updater` fetches releases anonymously, which requires the repo to be public. The repo at `https://github.com/sunilv21/crmskyvisa` is currently public — good.
+`electron-updater` fetches releases anonymously, which requires the repo to be public. The repo at `https://github.com/sunilv21/crmUnfoldMaps` is currently public — good.
 
 If you ever make it private, you'll need to embed a `GITHUB_TOKEN` in the build, which is doable but more complex. Stay public for simplicity.
 
@@ -113,14 +113,14 @@ git push origin v1.0.0
 
 ### Step 3 — Watch the Action run
 
-Go to `https://github.com/sunilv21/crmskyvisa/actions`. The "Desktop Release" workflow kicks off automatically. It takes 4–8 minutes:
+Go to `https://github.com/sunilv21/crmUnfoldMaps/actions`. The "Desktop Release" workflow kicks off automatically. It takes 4–8 minutes:
 
 1. Spins up a fresh Windows runner
 2. Installs Node 20
 3. `npm ci` inside `desktop/`
-4. `npm run publish` — builds `Sky Visa CRM-Setup-1.0.0.exe` and uploads it as a GitHub Release asset
+4. `npm run publish` — builds `Unfold Maps CRM-Setup-1.0.0.exe` and uploads it as a GitHub Release asset
 
-When green, navigate to `https://github.com/sunilv21/crmskyvisa/releases/tag/v1.0.0` — the `.exe` is the downloadable asset.
+When green, navigate to `https://github.com/sunilv21/crmUnfoldMaps/releases/tag/v1.0.0` — the `.exe` is the downloadable asset.
 
 ### Step 4 — Hand the file to users
 
@@ -138,7 +138,7 @@ npm install      # only needed first time
 npm run build:win
 ```
 
-Output appears at `desktop/dist/Sky Visa CRM-Setup-1.0.0.exe`. Hand that file directly.
+Output appears at `desktop/dist/Unfold Maps CRM-Setup-1.0.0.exe`. Hand that file directly.
 
 (The GitHub Action route is still preferred for any user you want to receive auto-updates — local builds are not connected to the GitHub Releases auto-update channel unless they were also published there.)
 
@@ -146,12 +146,12 @@ Output appears at `desktop/dist/Sky Visa CRM-Setup-1.0.0.exe`. Hand that file di
 
 ## What end users see when they install
 
-1. Double-click `Sky Visa CRM-Setup-1.0.0.exe`.
+1. Double-click `Unfold Maps CRM-Setup-1.0.0.exe`.
 2. Windows SmartScreen may warn "Windows protected your PC" because the installer isn't code-signed.
    - User clicks **More info** → **Run anyway**.
    - This warning is normal for unsigned apps. It can be eliminated by purchasing a Windows code-signing certificate (~$200/year) — optional, not required.
-3. NSIS installer opens with the Sky Visa logo. User clicks **Next**, optionally changes install location, clicks **Install**.
-4. Sky Visa CRM appears in the **Start Menu** + as a **desktop shortcut**.
+3. NSIS installer opens with the Unfold Maps logo. User clicks **Next**, optionally changes install location, clicks **Install**.
+4. Unfold Maps CRM appears in the **Start Menu** + as a **desktop shortcut**.
 5. User double-clicks the shortcut. App opens, shows the login page from Vercel.
 6. User signs in. Works exactly like the website, but in a native window.
 
@@ -190,11 +190,11 @@ git tag v1.0.1
 git push origin v1.0.1
 ```
 
-The GitHub Action runs again, builds `Sky Visa CRM-Setup-1.0.1.exe`, attaches it to a new GitHub Release.
+The GitHub Action runs again, builds `Unfold Maps CRM-Setup-1.0.1.exe`, attaches it to a new GitHub Release.
 
 **Already-installed apps detect the new version** on next launch:
 - They silently download the new installer in the background
-- When done, the user gets a "Sky Visa CRM 1.0.1 is ready to install" dialog with **Restart now** / **Later** buttons
+- When done, the user gets a "Unfold Maps CRM 1.0.1 is ready to install" dialog with **Restart now** / **Later** buttons
 - Restart applies the update; the user's session resumes from where they left off
 
 ---
@@ -225,7 +225,7 @@ Open `desktop/config.js`:
 
 ```js
 module.exports = {
-  APP_URL: 'https://crmskyvisa.vercel.app',
+  APP_URL: 'https://crmUnfoldMaps.vercel.app',
   DEV_URL: 'http://localhost:9002',
   UPDATE_CHECK_INTERVAL_MS: 30 * 60 * 1000, // every 30 min
 };
@@ -241,15 +241,15 @@ module.exports = {
 
 ## How the icon was generated
 
-The original `src/app/skylogo.png` is wide (432×247). Windows app icons need to be **square 256×256+**. I padded the logo onto a 512×512 white background with this:
+The original `src/app/Unfoldmaps-logo.png` is wide (432×247). Windows app icons need to be **square 256×256+**. I padded the logo onto a 512×512 white background with this:
 
 ```powershell
 # 512×512 PNG (used for taskbar, electron-builder source)
-ffmpeg -y -i src/app/skylogo.png -vf "scale=512:-1:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=white" desktop/build/icon.png
+ffmpeg -y -i src/app/Unfoldmaps-logo.png -vf "scale=512:-1:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=white" desktop/build/icon.png
 cp desktop/build/icon.png desktop/assets/icon.png
 
 # 256×256 ICO (used for installer + .exe shortcut)
-ffmpeg -y -i src/app/skylogo.png -vf "scale=256:-1:flags=lanczos,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=white" desktop/build/icon.ico
+ffmpeg -y -i src/app/Unfoldmaps-logo.png -vf "scale=256:-1:flags=lanczos,pad=256:256:(ow-iw)/2:(oh-ih)/2:color=white" desktop/build/icon.ico
 ```
 
 If you ever want to change the icon: replace those three files (`desktop/build/icon.png`, `desktop/build/icon.ico`, `desktop/assets/icon.png`), bump the desktop version, tag, push.
@@ -262,7 +262,7 @@ If you ever want to change the icon: replace those three files (`desktop/build/i
 |---|---|---|
 | GitHub Action fails on first run | Repo is private | Make repo public, or embed `GITHUB_TOKEN` in the build |
 | User sees "Windows protected your PC" | Installer isn't code-signed | Have user click "More info → Run anyway"; or buy a code-signing cert |
-| App shows blank window | Vercel deploy is broken | Open `https://crmskyvisa.vercel.app` in a regular browser to confirm; the desktop app is just rendering the same URL |
+| App shows blank window | Vercel deploy is broken | Open `https://crmUnfoldMaps.vercel.app` in a regular browser to confirm; the desktop app is just rendering the same URL |
 | Auto-update never triggers | No tags pushed since first install, or repo went private | Push a higher version tag like `v1.0.1` |
 | App still shows old data after Vercel deploy | Heavy browser cache inside Electron | User hits Ctrl+Shift+R inside the app to hard-refresh |
 | Build fails with "icon must be at least 256x256" | Custom icon you swapped in is too small or non-square | Run the ffmpeg commands above again with a bigger square source |
@@ -284,7 +284,7 @@ If you ever want to change the icon: replace those three files (`desktop/build/i
 | I want to… | Do this |
 |---|---|
 | Change UI / fix a bug | Push code → Vercel deploys → users see it. **No desktop work.** |
-| Hand a friend the installer right now | `cd desktop && npm run build:win` → grab `desktop/dist/Sky Visa CRM-Setup-X.X.X.exe` |
+| Hand a friend the installer right now | `cd desktop && npm run build:win` → grab `desktop/dist/Unfold Maps CRM-Setup-X.X.X.exe` |
 | Roll out a desktop shell update to all users | Bump `desktop/package.json` version → tag `vX.Y.Z` → push tag |
 | Change the production URL the app loads | Edit `desktop/config.js` `APP_URL` → bump version → tag → push |
 | Test desktop locally | `cd desktop && npm start` |

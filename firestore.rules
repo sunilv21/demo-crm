@@ -1,7 +1,7 @@
-
+﻿
 /**
  * @file firestore.rules
- * @description Firestore Security Rules for the Sky Visa CRM application.
+ * @description Firestore Security Rules for the Unfold Maps CRM application.
  *
  * @version 6
  *

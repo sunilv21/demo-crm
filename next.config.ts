@@ -15,14 +15,13 @@ const nextConfig: NextConfig = {
   // already works in local `next dev`.
   serverExternalPackages: ['firebase-admin'],
   // The voucher .docx generator (src/app/actions/docx-helpers.ts) reads
-  // public/sky.png off disk at runtime via fs.readFileSync rather than
+  // public/Unfoldmaps-logo.png off disk at runtime via fs.readFileSync rather than
   // importing it — Next's serverless file tracing only bundles files it can
   // see referenced through imports, so /public assets read this way are
-  // silently left out of the deployed function ("ENOENT ... public/sky.png"
-  // in prod, works fine locally where the whole repo is on disk). This
-  // forces it to be included in every server bundle.
+  // silently left out of the deployed function in prod, works fine locally
+  // where the whole repo is on disk. This forces it to be included in every server bundle.
   outputFileTracingIncludes: {
-    '/**': ['./public/sky.png'],
+    '/**': ['./public/Unfoldmaps-logo.png'],
   },
   // Pin the workspace root explicitly. Without this, Turbopack scans upward
   // for lockfiles and can pick the wrong one if an unrelated package-lock.json

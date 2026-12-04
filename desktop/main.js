@@ -1,4 +1,4 @@
-// Sky Visa CRM — Electron main process.
+// Unfold Maps CRM — Electron main process.
 // Wraps the deployed Next.js web app in a native desktop window.
 // Uses electron-updater to pull new shell builds from GitHub Releases.
 
@@ -25,7 +25,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 700,
-    title: 'Sky Visa CRM',
+    title: 'Unfold Maps CRM',
     autoHideMenuBar: true,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
@@ -70,7 +70,7 @@ function createWindow() {
         mainWindow.__trayHintShown = true;
         try {
           tray.displayBalloon({
-            title: 'Sky Visa CRM is still running',
+            title: 'Unfold Maps CRM is still running',
             content:
               'The app is minimized to the system tray so attendance tracking continues. Right-click the tray icon to quit.',
           });
@@ -90,7 +90,7 @@ function createWindow() {
     if (errorCode === -3) return; // -3 = aborted (e.g. nav before load complete)
     console.error('Failed to load', validatedURL, errorCode, errorDescription);
     dialog.showErrorBox(
-      'Sky Visa CRM — Failed to load',
+      'Unfold Maps CRM — Failed to load',
       `Could not load ${validatedURL}\n\nError: ${errorDescription}\n\n` +
         'Check your internet connection. If the problem persists, the server may be down.',
     );
@@ -121,7 +121,7 @@ function setupAutoUpdater() {
       buttons: ['Restart now', 'Later'],
       defaultId: 0,
       title: 'Update ready',
-      message: `Sky Visa CRM ${info.version} is ready to install.`,
+      message: `Unfold Maps CRM ${info.version} is ready to install.`,
       detail: 'The app will restart and apply the update.',
     });
     if (choice === 0) {
@@ -209,11 +209,11 @@ function setupTray() {
     trayIcon = nativeImage.createEmpty();
   }
   tray = new Tray(trayIcon);
-  tray.setToolTip('Sky Visa CRM');
+  tray.setToolTip('Unfold Maps CRM');
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: 'Open Sky Visa CRM',
+      label: 'Open Unfold Maps CRM',
       click: () => {
         if (!mainWindow) {
           createWindow();

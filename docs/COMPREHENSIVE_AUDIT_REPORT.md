@@ -1,6 +1,6 @@
-# Sky Visa CRM - Comprehensive Architecture & Code Audit Report
+﻿# Unfold Maps CRM - Comprehensive Architecture & Code Audit Report
 
-**Project:** Sky Visa CRM  
+**Project:** Unfold Maps CRM  
 **Current State:** Single-Tenant Travel CRM  
 **Target State:** Enterprise Multi-Tenant SaaS Platform  
 **Audit Date:** July 9, 2026  
@@ -10,7 +10,7 @@
 
 ## Executive Summary
 
-The Sky Visa CRM is a well-structured single-tenant travel management system built on Next.js 16, Firebase/Firestore, and React 19. The application demonstrates solid engineering practices with proper TypeScript typing, component organization, and security rules. However, significant architectural changes are required to transform this into a production-ready multi-tenant SaaS platform.
+The Unfold Maps CRM is a well-structured single-tenant travel management system built on Next.js 16, Firebase/Firestore, and React 19. The application demonstrates solid engineering practices with proper TypeScript typing, component organization, and security rules. However, significant architectural changes are required to transform this into a production-ready multi-tenant SaaS platform.
 
 **Key Findings:**
 - **Architecture:** Monolithic Next.js application with Firebase backend - suitable for single-tenant but requires refactoring for multi-tenant
@@ -146,7 +146,7 @@ interface Tenant {
   id: string;
   name: string;
   domain?: string; // Custom domain
-  subdomain: string; // e.g., company.skyvisa.com
+  subdomain: string; // e.g., company.unfoldmaps.com
   plan: 'starter' | 'professional' | 'enterprise';
   status: 'active' | 'suspended' | 'trial';
   settings: {
@@ -853,7 +853,7 @@ const passwordSchema = z.string()
 import { authenticator } from 'otplib';
 
 function generateTOTPSecret(userEmail: string) {
-  return authenticator.keyuri(userEmail, 'SkyVisaCRM', secret32);
+  return authenticator.keyuri(userEmail, 'UnfoldMapsCRM', secret32);
 }
 
 function verifyTOTP(token: string, secret: string): boolean {
@@ -2974,7 +2974,7 @@ async function generateFollowUpEmail(
 
 ### Summary
 
-The Sky Visa CRM is a well-structured single-tenant application with solid engineering foundations. However, significant architectural changes are required to transform it into a production-ready multi-tenant SaaS platform.
+The Unfold Maps CRM is a well-structured single-tenant application with solid engineering foundations. However, significant architectural changes are required to transform it into a production-ready multi-tenant SaaS platform.
 
 **Key Strengths:**
 - Modern tech stack (Next.js 16, React 19, TypeScript)

@@ -1,10 +1,10 @@
-# Sky Visa CRM — Desktop
+﻿# Unfold Maps CRM — Desktop
 
 Native Windows desktop app wrapping the deployed web CRM. Auto-updates from GitHub Releases.
 
 ## How it works
 
-- The Electron shell loads `https://crmskyvisa.vercel.app` (set in [config.js](config.js)).
+- The Electron shell loads `https://crmUnfoldMaps.vercel.app` (set in [config.js](config.js)).
 - Vercel auto-deploys on every push to `main` — content updates flow without any desktop rebuild.
 - The desktop SHELL itself updates via electron-updater + GitHub Releases. Tag a commit (e.g. `v1.0.1`), push the tag, the Action builds a new `.exe` and publishes it; installed apps detect it on next launch.
 
@@ -30,7 +30,7 @@ npm install
 npm run build:win
 ```
 
-Output goes to `desktop/dist/Sky Visa CRM-Setup-1.0.0.exe`.
+Output goes to `desktop/dist/Unfold Maps CRM-Setup-1.0.0.exe`.
 
 ## Publish a new desktop version (the production flow)
 

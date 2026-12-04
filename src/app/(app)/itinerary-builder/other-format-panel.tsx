@@ -63,7 +63,7 @@ export function OtherFormatPanel({ template }: { template: OFTemplate }) {
   // extracted/edited itinerary and doesn't force burning another AI call
   // just to get back to where the agent left off.
   const emptyData = useMemo(() => emptyOtherFormatItinerary(), []);
-  const [rawData, setRawData, clearPersistedData] = usePersistedState<OFItinerary>('skyvisa:itinerary-other-format:data', emptyData);
+  const [rawData, setRawData, clearPersistedData] = usePersistedState<OFItinerary>('unfoldmaps:itinerary-other-format:data', emptyData);
   // Older localStorage saves predate fields added since (e.g. `flights`) and
   // won't have them — usePersistedState overwrites state wholesale from raw
   // JSON with no merge, so restoring one crashes every `data.flights.length`
@@ -80,13 +80,13 @@ export function OtherFormatPanel({ template }: { template: OFTemplate }) {
     },
     [emptyData, setRawData]
   );
-  const [rawText, setRawText] = usePersistedState('skyvisa:itinerary-other-format:raw-text', '');
+  const [rawText, setRawText] = usePersistedState('unfoldmaps:itinerary-other-format:raw-text', '');
   // Gemini is the default — it's genuinely fast (gemini-3.8-flash, a few
   // seconds per section). NVIDIA's only working model on this free-tier key,
   // meta/llama-3.2-11b-vision-instruct, measured 40-60s+ per section and
   // routinely times out on the heavier days/extras sections — kept as an
   // opt-in fallback, not the default.
-  const [provider, setProvider] = usePersistedState<ExtractionProvider>('skyvisa:itinerary-other-format:provider', 'gemini');
+  const [provider, setProvider] = usePersistedState<ExtractionProvider>('unfoldmaps:itinerary-other-format:provider', 'gemini');
   const [extracting, setExtracting] = useState(false);
   const [sectionStatus, setSectionStatus] = useState<Record<OFSectionKey, 'idle' | 'loading' | 'done' | 'error'>>(
     () => Object.fromEntries(OF_SECTION_KEYS.map((k) => [k, 'idle'])) as Record<OFSectionKey, 'idle'>
