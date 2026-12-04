@@ -263,7 +263,16 @@ export type BookingType =
 | 'car'
 | 'activity'
 | 'visa'
+| 'package'
 | 'other';
+
+export type BookingVisaStatus =
+  | 'toStart'
+  | 'inProcess'
+  | 'applied'
+  | 'approved'
+  | 'rejected'
+  | 'completed';
 
 export type BookingStatus =
   | 'draft'
@@ -351,7 +360,13 @@ export type Booking = {
   endDate: string;
 
   status: BookingStatus;
+  // Per-booking visa application tracking (independent of client-level visaStatus).
+  visaStatus?: BookingVisaStatus;
   progress: number;
+
+  // Traceability back to originating website application.
+  applicationReference?: string;
+  sourceWebsite?: string;
 
   // Financials
   total: number;

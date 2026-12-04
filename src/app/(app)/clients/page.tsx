@@ -82,7 +82,7 @@ import type { DateRange } from 'react-day-picker';
 import { LastLogActivity } from '@/components/clients/last-log-activity';
 import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { ImportClientsDialog } from '@/components/clients/import-clients-dialog';
-import { Upload, AlertTriangle, GitMerge } from 'lucide-react';
+import { Globe, Upload, AlertTriangle, GitMerge } from 'lucide-react';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { MergeClientsDialog } from '@/components/clients/merge-clients-dialog';
 
@@ -532,6 +532,12 @@ export default function ClientsPage() {
                     <Button variant="outline" onClick={handleShare}>
                         <Share2 className="mr-2 h-4 w-4" />
                         Share Intake Form
+                    </Button>
+                    <Button variant="outline" asChild>
+                        <Link href="/clients/import-from-website">
+                            <Globe className="mr-2 h-4 w-4" />
+                            Website
+                        </Link>
                     </Button>
                     <Button variant="outline" onClick={() => setIsImportOpen(true)}>
                         <Upload className="mr-2 h-4 w-4" />

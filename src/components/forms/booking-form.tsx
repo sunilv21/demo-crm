@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   CalendarIcon,
+  Package,
   Plane,
   Bed,
   Car,
@@ -70,8 +71,10 @@ const formSchema = z.object({
     'car',
     'activity',
     'visa',
+    'package',
     'other',
   ]),
+  visaStatus: z.enum(['toStart', 'inProcess', 'applied', 'approved', 'rejected', 'completed']).optional(),
   status: z.enum([
     'draft',
     'pending',
@@ -185,6 +188,7 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
       // 'pending' is the legacy name for 'hold' — normalise so the dropdown shows it.
       status: (booking?.status === 'pending' ? 'hold' : booking?.status) || 'draft',
       bookingType: booking?.bookingType || 'flight',
+      visaStatus: booking?.visaStatus || undefined,
       amountPaid: booking?.amountPaid || 0,
       supplierName: booking?.supplierName || '',
       remarks: booking?.remarks || '',
@@ -455,7 +459,7 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
                 onValueChange={field.onChange}
                 className="w-full"
               >
-                <TabsList className="grid w-full grid-cols-3 sm:grid-cols-6 h-auto">
+                <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 h-auto">
                   <TabsTrigger value="flight">
                     <Plane className="h-4 w-4 mr-2" />
                     Flight
@@ -475,6 +479,10 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
                   <TabsTrigger value="visa">
                     <Stamp className="h-4 w-4 mr-2" />
                     Visa
+                  </TabsTrigger>
+                  <TabsTrigger value="package">
+                    <Package className="h-4 w-4 mr-2" />
+                    Package
                   </TabsTrigger>
                   <TabsTrigger value="other">
                     <PlusCircle className="h-4 w-4 mr-2" />
@@ -1078,12 +1086,39 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
           </div>
         </div>
         )}
+        {(selectedBookingType === 'visa' || selectedBookingType === 'package') && (
+          <FormField
+            control={form.control}
+            name="visaStatus"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Visa / Application Status</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                  <FormControl>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select application status" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="toStart">To Start</SelectItem>
+                    <SelectItem value="inProcess">In Process</SelectItem>
+                    <SelectItem value="applied">Applied</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <FormField
           control={form.control}
           name="status"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Status</FormLabel>
+              <FormLabel>Booking Status</FormLabel>
               <Select onValueChange={field.onChange} value={field.value}>
                 <FormControl>
                   <SelectTrigger>

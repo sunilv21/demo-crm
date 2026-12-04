@@ -19,7 +19,7 @@ import {
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { Plane, Flag, Bed, Car, PlusCircle, ChevronRight, Stamp } from "lucide-react";
+import { Plane, Flag, Bed, Car, Package, PlusCircle, ChevronRight, Stamp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ItineraryIcon = ({ type }: { type?: string }) => {
@@ -29,11 +29,33 @@ const ItineraryIcon = ({ type }: { type?: string }) => {
   if (t?.includes("hotel")) return <Bed className="mr-2 h-4 w-4 text-muted-foreground" />;
   if (t?.includes("rental") || t?.includes("car")) return <Car className="mr-2 h-4 w-4 text-muted-foreground" />;
   if (t?.includes("visa")) return <Stamp className="mr-2 h-4 w-4 text-muted-foreground" />;
+  if (t?.includes("package")) return <Package className="mr-2 h-4 w-4 text-muted-foreground" />;
   return null;
 };
 
-const typeLabel = (type?: string) =>
-  type === "car" ? "Transfer" : type ? type.charAt(0).toUpperCase() + type.slice(1) : "N/A";
+const typeLabel = (type?: string) => {
+  if (type === "car") return "Transfer";
+  if (type === "package") return "Package";
+  return type ? type.charAt(0).toUpperCase() + type.slice(1) : "N/A";
+};
+
+const visaStatusLabel: Record<string, string> = {
+  toStart: "To Start",
+  inProcess: "In Process",
+  applied: "Applied",
+  approved: "Approved",
+  rejected: "Rejected",
+  completed: "Completed",
+};
+
+const visaStatusClass: Record<string, string> = {
+  toStart: "bg-slate-100 text-slate-700 border-slate-200",
+  inProcess: "bg-blue-100 text-blue-800 border-blue-200",
+  applied: "bg-yellow-100 text-yellow-800 border-yellow-200",
+  approved: "bg-green-100 text-green-800 border-green-200",
+  rejected: "bg-red-100 text-red-800 border-red-200",
+  completed: "bg-purple-100 text-purple-800 border-purple-200",
+};
 
 const BookingRowSkeleton = ({ cols }: { cols: number }) => (
   <TableRow>
@@ -67,8 +89,8 @@ export function ClientBookings({ clientId }: { clientId: string }) {
     );
   }, [bookings]);
 
-  // Expander · Reference · Itinerary · Dates · [Customer · Cost · Profit] · Status
-  const colCount = canViewRevenue ? 8 : 5;
+  // Expander · Reference · Itinerary · Dates · [Customer · Cost · Profit] · Visa Status · Status
+  const colCount = canViewRevenue ? 9 : 6;
 
   if (error) return <p className="text-destructive">Error: {error.message}</p>;
 
@@ -97,6 +119,7 @@ export function ClientBookings({ clientId }: { clientId: string }) {
                 {canViewRevenue && <TableHead className="text-right">Customer</TableHead>}
                 {canViewRevenue && <TableHead className="text-right">Cost</TableHead>}
                 {canViewRevenue && <TableHead className="text-right">Profit</TableHead>}
+                <TableHead>Visa Status</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -153,6 +176,15 @@ export function ClientBookings({ clientId }: { clientId: string }) {
                               </TableCell>
                             );
                           })()}
+                        <TableCell>
+                          {booking.visaStatus ? (
+                            <Badge variant="outline" className={visaStatusClass[booking.visaStatus] ?? ""}>
+                              {visaStatusLabel[booking.visaStatus] ?? booking.visaStatus}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">—</span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <Badge
                             variant={

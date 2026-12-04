@@ -43,10 +43,49 @@ function loadServiceAccount(): ServiceAccount {
 }
 
 function getAdminApp(): App {
-  const existing = getApps();
-  if (existing.length) return existing[0]!;
+  const existing = getApps().find((a) => a.name === '[DEFAULT]') ?? getApps()[0];
+  if (existing) return existing;
   return initializeApp({ credential: cert(loadServiceAccount()) });
 }
 
 export const adminAuth = () => getAuth(getAdminApp());
 export const adminDb = () => getFirestore(getAdminApp());
+
+// ── Second admin instance: travel website Firebase project ────────────────────
+// Reads website_applications from the external website's Firestore.
+// Requires WEBSITE_FIREBASE_SERVICE_ACCOUNT (raw JSON) or
+//          WEBSITE_FIREBASE_SERVICE_ACCOUNT_BASE64 (base64 of the JSON).
+function loadWebsiteServiceAccount(): ServiceAccount | null {
+  const b64 = process.env.WEBSITE_FIREBASE_SERVICE_ACCOUNT_BASE64;
+  const raw = process.env.WEBSITE_FIREBASE_SERVICE_ACCOUNT;
+  let jsonStr: string | undefined;
+  if (b64) jsonStr = Buffer.from(b64, 'base64').toString('utf8');
+  else if (raw) jsonStr = raw;
+  if (!jsonStr) return null;
+  try {
+    const parsed = JSON.parse(jsonStr) as ServiceAccount & { private_key?: string };
+    if (typeof parsed.private_key === 'string' && parsed.private_key.includes('\\n')) {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function getWebsiteAdminApp(): App | null {
+  const existing = getApps().find((a) => a.name === 'website');
+  if (existing) return existing;
+  const sa = loadWebsiteServiceAccount();
+  if (!sa) return null;
+  try {
+    return initializeApp({ credential: cert(sa) }, 'website');
+  } catch {
+    return null;
+  }
+}
+
+export const websiteDb = (): ReturnType<typeof getFirestore> | null => {
+  const app = getWebsiteAdminApp();
+  return app ? getFirestore(app) : null;
+};
