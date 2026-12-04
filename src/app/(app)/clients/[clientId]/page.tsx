@@ -13,11 +13,11 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Bell, BookOpen, Briefcase, Calendar, CalendarDays, ChevronRight, Cog,
-  ExternalLink, FolderOpen, Globe, Hotel, IndianRupee, Mail, MapPin,
-  NotepadText, Pencil, Phone, Plane, User, UserCheck, Users,
+  ExternalLink, FolderOpen, Globe, Hash, Hotel, IndianRupee, Link2, Mail, MapPin,
+  NotepadText, Pencil, Phone, Plane, Plus, Trash2, User, UserCheck, Users,
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { CustomerLogs } from '@/components/customer-logs';
 import { ClientBookings } from '@/components/clients/client-bookings';
@@ -205,6 +205,10 @@ export default function ClientProfilePage() {
   const clientId = clientIdFromSlug(params.clientId as string);
 
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isAddingLink, setIsAddingLink] = useState(false);
+  const [newLinkLabel, setNewLinkLabel] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
+  const linkLabelRef = useRef<HTMLInputElement>(null);
 
   const clientRef = useMemoFirebase(() => {
     if (!firestore || !clientId) return null;
@@ -235,6 +239,19 @@ export default function ClientProfilePage() {
   const { data: websiteUsersByPhone } = useCollection<WebsiteUser>(websiteUserByPhoneQuery);
   const websiteUser = websiteUsersByEmail?.[0] ?? websiteUsersByPhone?.[0] ?? null;
 
+  // Auto-sync cloudDocsUrl from linked website user into documentLinks (once per client when url is new)
+  useEffect(() => {
+    const cloudUrl = websiteUser?.cloudDocsUrl;
+    if (!cloudUrl || !clientRef || !client) return;
+    const alreadySaved = (client.documentLinks ?? []).some((l) => l.url === cloudUrl);
+    if (alreadySaved) return;
+    setDocumentNonBlocking(
+      clientRef,
+      { documentLinks: [...(client.documentLinks ?? []), { label: `${client.name} – Documents`, url: cloudUrl }], updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }, [websiteUser?.cloudDocsUrl, client?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (isLoading || !client) return <ClientProfileSkeleton />;
 
   if (
@@ -256,6 +273,23 @@ export default function ClientProfilePage() {
     setDocumentNonBlocking(clientRef, { ...updatedData, updatedAt: serverTimestamp() }, { merge: true });
     setIsEditOpen(false);
     toast({ title: 'Client updated', description: 'Changes have been saved.' });
+  };
+
+  const handleAddDocumentLink = () => {
+    const label = newLinkLabel.trim();
+    const url = newLinkUrl.trim();
+    if (!label || !url || !clientRef) return;
+    const existing = client.documentLinks ?? [];
+    setDocumentNonBlocking(clientRef, { documentLinks: [...existing, { label, url }], updatedAt: serverTimestamp() }, { merge: true });
+    setNewLinkLabel('');
+    setNewLinkUrl('');
+    setIsAddingLink(false);
+  };
+
+  const handleRemoveDocumentLink = (index: number) => {
+    if (!clientRef) return;
+    const updated = (client.documentLinks ?? []).filter((_, i) => i !== index);
+    setDocumentNonBlocking(clientRef, { documentLinks: updated, updatedAt: serverTimestamp() }, { merge: true });
   };
 
   const status = client.status || 'inactive';
@@ -389,6 +423,7 @@ export default function ClientProfilePage() {
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Personal & Contact</CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4 divide-y divide-border">
+            {client.reference && <InfoRow icon={Hash}      label="Reference"   value={<span className="font-mono text-xs tracking-wide">{client.reference}</span>} />}
             <InfoRow icon={Mail}       label="Email"       value={client.email} />
             <InfoRow icon={Phone}      label="Phone"       value={client.phone} />
             <InfoRow icon={MapPin}     label="Nationality" value={client.nationality} />
@@ -406,37 +441,46 @@ export default function ClientProfilePage() {
           <CardContent className="px-4 pb-4 divide-y divide-border">
             <InfoRow icon={Briefcase}    label="Travel Purpose"    value={client.travelPurpose} />
             <InfoRow icon={Plane}        label="Preferred Destination" value={client.preferredDestination} />
+            <InfoRow
+              icon={CalendarDays}
+              label="Preferred Dates"
+              value={
+                client.preferredTravelDates?.from || client.preferredTravelDates?.to
+                  ? [
+                      client.preferredTravelDates.from ? format(new Date(client.preferredTravelDates.from), 'dd MMM yyyy') : '—',
+                      client.preferredTravelDates.to   ? format(new Date(client.preferredTravelDates.to),   'dd MMM yyyy') : '—',
+                    ].join(' → ')
+                  : null
+              }
+            />
             <InfoRow icon={IndianRupee}  label="Budget"            value={client.budget ? formatINR(client.budget) : null} />
             <InfoRow icon={Hotel}        label="Hotel Preference"  value={client.hotelPreference} />
             {client.followUpDate && (
               <InfoRow icon={Bell} label="Follow-up" value={format(new Date(client.followUpDate), 'dd MMM yyyy')} />
             )}
+            {(services.length > 0 || addServices.length > 0) && (
+              <div className="py-3 flex items-start gap-3">
+                <Cog className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Services</span>
+                  <div className="flex flex-wrap gap-1.5 mt-1">
+                    {services.map((s) => (
+                      <span key={s} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                        {SERVICE_LABELS[s] ?? s}
+                      </span>
+                    ))}
+                    {addServices.map((s) => (
+                      <span key={s} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        {ADD_SERVICE_LABELS[s] ?? s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
-
-      {/* ── Services ────────────────────────────────────────────────── */}
-      {(services.length > 0 || addServices.length > 0) && (
-        <Card>
-          <CardHeader className="pb-1 pt-4 px-4">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Services</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <div className="flex flex-wrap gap-1.5">
-              {services.map((s) => (
-                <span key={s} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                  <Cog className="h-3 w-3" />{SERVICE_LABELS[s] ?? s}
-                </span>
-              ))}
-              {addServices.map((s) => (
-                <span key={s} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                  {ADD_SERVICE_LABELS[s] ?? s}
-                </span>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* ── Website Profile (travel portal linked data) ─────────────── */}
       {websiteUser && <WebsiteProfileCard wu={websiteUser} />}
@@ -455,6 +499,91 @@ export default function ClientProfilePage() {
           </CardContent>
         </Card>
       )}
+
+      {/* ── Documents & Links ───────────────────────────────────────── */}
+      <Card>
+        <CardHeader className="pb-1 pt-4 px-4">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <FolderOpen className="h-3.5 w-3.5" />
+              Documents & Links
+            </CardTitle>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 text-xs"
+              onClick={() => {
+                setIsAddingLink((v) => !v);
+                setNewLinkLabel('');
+                setNewLinkUrl('');
+                setTimeout(() => linkLabelRef.current?.focus(), 50);
+              }}
+            >
+              <Plus className="h-3 w-3" />
+              Add Link
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="px-4 pb-4 space-y-3">
+          {/* Inline add form */}
+          {isAddingLink && (
+            <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2.5">
+              <input
+                ref={linkLabelRef}
+                type="text"
+                placeholder="Label (e.g. Passport Docs)"
+                value={newLinkLabel}
+                onChange={(e) => setNewLinkLabel(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
+                className="flex-1 min-w-0 h-8 rounded-md border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <input
+                type="url"
+                placeholder="https://drive.google.com/..."
+                value={newLinkUrl}
+                onChange={(e) => setNewLinkUrl(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
+                className="flex-[2] min-w-0 h-8 rounded-md border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <Button size="sm" className="h-8 px-3 shrink-0" onClick={handleAddDocumentLink} disabled={!newLinkLabel.trim() || !newLinkUrl.trim()}>
+                Save
+              </Button>
+              <Button size="sm" variant="ghost" className="h-8 px-2 shrink-0" onClick={() => setIsAddingLink(false)}>
+                Cancel
+              </Button>
+            </div>
+          )}
+
+          {/* Existing links */}
+          {(client.documentLinks ?? []).length > 0 ? (
+            <div className="space-y-2">
+              {(client.documentLinks ?? []).map((link, i) => (
+                <div key={i} className="flex items-center gap-2 group">
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex flex-1 items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium hover:bg-muted transition-colors min-w-0"
+                  >
+                    <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="flex-1 truncate">{link.label}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground opacity-60" />
+                  </a>
+                  <button
+                    onClick={() => handleRemoveDocumentLink(i)}
+                    className="h-7 w-7 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+                    title="Remove link"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : !isAddingLink && (
+            <p className="text-xs text-muted-foreground">No links added yet. Click "Add Link" to attach a Google Drive folder or any document URL.</p>
+          )}
+        </CardContent>
+      </Card>
 
       {/* ── Bookings & Logs ─────────────────────────────────────────── */}
       <ClientBookings clientId={clientId} />

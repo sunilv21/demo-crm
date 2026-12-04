@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import type { Lead, LeadStatus } from '@/lib/types';
+import { formatINR } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {
   PlusCircle, User, MoreHorizontal, Eye, Pencil, Trash2, UserCheck,
@@ -213,6 +214,7 @@ const formatSource = (s?: string) => {
 
 const LeadDetail = ({ lead }: { lead: Lead }) => (
   <dl className="mt-2">
+    {lead.reference && <DetailRow label="Reference" value={<span className="font-mono text-xs tracking-wide">{lead.reference}</span>} />}
     <DetailRow label="Name" value={lead.name} />
     <DetailRow label="Phone" value={lead.phone} />
     <DetailRow label="Email" value={lead.email} />
@@ -221,7 +223,7 @@ const LeadDetail = ({ lead }: { lead: Lead }) => (
     {lead.sourceWebsite && <DetailRow label="From Website" value={lead.sourceWebsite} />}
     <DetailRow label="Destination" value={leadDestination(lead)} />
     <DetailRow label="Travel Purpose" value={lead.travelPurpose ? (travelPurposeMap[lead.travelPurpose] || lead.travelPurpose) : undefined} />
-    <DetailRow label="Budget" value={lead.budget ? `₹${lead.budget.toLocaleString('en-IN')}` : undefined} />
+    <DetailRow label="Budget" value={lead.budget ? formatINR(lead.budget) : undefined} />
     <DetailRow label="PAX" value={lead.pax} />
     <DetailRow label="Notes" value={leadNotes(lead)} />
     <DetailRow label="Created" value={lead.createdAt?.toDate ? format(lead.createdAt.toDate(), 'PPp') : undefined} />

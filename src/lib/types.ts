@@ -211,6 +211,11 @@ export type Client = {
   activePackageLabel?: string;
   activePackageStartedAt?: any;
   activePackageStartedBy?: string;
+  // External document / folder links (Google Drive, any URL) attached to this client record.
+  documentLinks?: { label: string; url: string }[];
+  // Website booking/application reference number (e.g. SV-2612-AB3F7, PKG-2612-XY9Z2).
+  reference?: string;
+  sourceWebsite?: string;
   createdAt: any;
   updatedAt: any;
   createdBy: string;
@@ -248,6 +253,8 @@ export type Lead = {
   sourceWebsite?: string;
   phoneDigits?: string;
   phoneSuffix10?: string;
+  // Reference number generated at form submission time (e.g. CON-2612-AB3F7).
+  reference?: string;
   // See Client.doNotEmail — same opt-out concept, respected by campaign
   // recipient pickers.
   doNotEmail?: boolean;
