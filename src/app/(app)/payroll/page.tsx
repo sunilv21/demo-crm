@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { formatINR } from '@/lib/utils';
 import { collection, query, where } from 'firebase/firestore';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import { PageHeader } from '@/components/common/page-header';
@@ -40,8 +41,7 @@ function monthLabel(year: number, month: number) {
   });
 }
 
-const inr = (n: number) =>
-  n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const inr = formatINR;
 
 export default function PayrollPage() {
   const firestore = useFirestore();

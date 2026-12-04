@@ -65,28 +65,47 @@ function ClientDetailLayout({
   };
 
   return (
-    <div className="grid lg:grid-cols-4 gap-8">
-      <div className="lg:col-span-3 space-y-8">
+    <div className="relative">
+      {/* Main content — right margin reserves space for the fixed aside */}
+      <div className="lg:mr-80 space-y-8">
         {children}
       </div>
-      <aside className="lg:col-span-1">
-        <div className="space-y-6 lg:sticky lg:top-20">
-          <ClientQuickAccess />
-          {client && (
-            <>
-              <Card>
-                  <CardHeader>
-                      <CardTitle>Add a Log</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                      <CustomerLogForm client={client} onSubmit={handleAddLog} />
-                  </CardContent>
-              </Card>
-              <FollowUpManager client={client} />
-            </>
-          )}
-        </div>
+
+      {/* Fixed sidebar */}
+      <aside className="hidden lg:flex flex-col gap-1.5 fixed top-10 right-6 w-72 max-h-[calc(100vh-3rem)] overflow-y-auto pr-1">
+        <ClientQuickAccess />
+        {client && (
+          <>
+            <Card>
+              <CardHeader className="pb-2 pt-3 px-3">
+                <CardTitle className="text-sm">Add a Log</CardTitle>
+              </CardHeader>
+              <CardContent className="px-3 pb-3">
+                <CustomerLogForm client={client} onSubmit={handleAddLog} />
+              </CardContent>
+            </Card>
+            <FollowUpManager client={client} />
+          </>
+        )}
       </aside>
+
+      {/* Mobile: stacked below */}
+      <div className="lg:hidden mt-8 space-y-6">
+        <ClientQuickAccess />
+        {client && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>Add a Log</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <CustomerLogForm client={client} onSubmit={handleAddLog} />
+              </CardContent>
+            </Card>
+            <FollowUpManager client={client} />
+          </>
+        )}
+      </div>
     </div>
   );
 }

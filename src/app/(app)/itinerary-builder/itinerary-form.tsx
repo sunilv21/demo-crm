@@ -480,7 +480,7 @@ function BrandStrip() {
         <div className="itin-bandhead-left">
           <div className="itin-bandhead-logo">
             <Image
-              src="/skylogo.png"
+              src="/sky.png"
               alt="Sky Tours &amp; Visa Consultant"
               width={64}
               height={64}

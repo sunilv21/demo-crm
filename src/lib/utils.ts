@@ -82,7 +82,13 @@ export function visaStatusGlow(status?: string): { boxShadow?: string; borderCol
 
 /** Full Indian-format rupee value, e.g. ₹1,23,456. */
 export function formatINR(value: number): string {
-  return `₹${Math.round(value || 0).toLocaleString("en-IN")}`;
+  const n = Math.round(value || 0);
+  const neg = n < 0;
+  const str = Math.abs(n).toString();
+  const formatted = str.length <= 3
+    ? str
+    : str.slice(-3) && str.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + str.slice(-3);
+  return `₹${neg ? '-' : ''}${formatted}`;
 }
 
 /** Total collected on a booking — from the payments ledger, or the cached amountPaid. */

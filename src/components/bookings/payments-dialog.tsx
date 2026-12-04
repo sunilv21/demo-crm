@@ -260,7 +260,7 @@ function receiptHTML(
   payments: Payment[],
   totals: { total: number; paid: number; balance: number }
 ): string {
-  const money = (n: number) => `₹${Math.round(n || 0).toLocaleString('en-IN')}`;
+  const money = (n: number) => formatINR(Math.round(n || 0));
   const now = new Date();
   const receiptNo = `RC/${format(now, 'ddMMyy')}/${booking.id.slice(-4).toUpperCase()}`;
   const rows = [...payments]

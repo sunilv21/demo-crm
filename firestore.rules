@@ -43,6 +43,16 @@ service cloud.firestore {
     function isAdminOrManager() {
       return userRole() == 'admin' || userRole() == 'manager';
     }
+    function isAgent() {
+      return userRole() == 'agent';
+    }
+    function isEmployee() {
+      return userRole() == 'employee';
+    }
+    // Any internal staff role (all roles except null/unknown).
+    function isStaff() {
+      return userRole() in ['admin', 'manager', 'agent', 'employee', 'finance'];
+    }
     // Dedicated Finance/Accountant role (company cash-flow module). Gets read
     // access to the commercial records (clients/bookings/invoices) so payments
     // can be linked; the Finance collections themselves are gated separately.

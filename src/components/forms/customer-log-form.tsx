@@ -64,7 +64,7 @@ export const CustomerLogForm = React.forwardRef<HTMLFormElement, CustomerLogForm
             <FormItem>
               <FormLabel>New Log Entry</FormLabel>
               <FormControl>
-                <Textarea placeholder="Record an interaction, note, or follow-up action..." {...field} />
+                <Textarea placeholder="Record an interaction, note, or follow-up action..." className="min-h-32" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>

@@ -43,7 +43,7 @@ import {
 } from '@/firebase';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection, doc, query, where, serverTimestamp } from 'firebase/firestore';
-import { copyToClipboard, clientSlug } from '@/lib/utils';
+import { copyToClipboard, clientSlug, formatINR } from '@/lib/utils';
 
 // A booking counts toward a client's financials unless it was cancelled.
 const isLive = (b: Booking) => b.status !== 'cancelled';
@@ -54,7 +54,7 @@ const paidOf = (b: Booking) =>
 const totalOf = (b: Booking) => b.total || 0;
 const balanceOf = (b: Booking) => b.balanceAmount ?? (totalOf(b) - paidOf(b));
 
-const inr = (n: number) => `₹${n.toLocaleString()}`;
+const inr = formatINR;
 
 export default function OrganizationDetailPage() {
   const firestore = useFirestore();

@@ -7,7 +7,7 @@ import { useAppUser, useCollection, useFirestore, useMemoFirebase } from '@/fire
 import { collection, query, where } from 'firebase/firestore';
 import type { Booking } from '@/lib/types';
 import Link from 'next/link';
-import { clientSlug } from '@/lib/utils';
+import { clientSlug, formatINR } from '@/lib/utils';
 import { useMemo } from 'react';
 
 export function RecentBookings() {
@@ -68,7 +68,7 @@ export function RecentBookings() {
                 </div>
                 {canViewRevenue && (
                   <div className="ml-auto font-medium whitespace-nowrap">
-                    ₹{(booking.total || 0).toLocaleString()}
+                    {formatINR(booking.total || 0)}
                   </div>
                 )}
               </div>

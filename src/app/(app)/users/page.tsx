@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { formatINR } from '@/lib/utils';
 import Link from 'next/link';
 import { collection, doc, serverTimestamp } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
@@ -52,8 +53,7 @@ const ROLE_LABEL: Record<string, string> = {
   employee: 'Employee',
 };
 
-const inr = (n: number) =>
-  n.toLocaleString('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+const inr = formatINR;
 
 export default function UsersPage() {
   const firestore = useFirestore();

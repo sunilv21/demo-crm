@@ -16,7 +16,7 @@ import { useAppUser, useCollection, useFirestore, useMemoFirebase } from '@/fire
 import { collection, query, where } from 'firebase/firestore';
 import type { Booking, Invoice } from '@/lib/types';
 import { useParams } from 'next/navigation';
-import { clientIdFromSlug } from '@/lib/utils';
+import { clientIdFromSlug, formatINR } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useMemo } from 'react';
 
@@ -89,7 +89,7 @@ export default function ClientInvoicesPage() {
                   <TableRow key={inv.id}>
                     <TableCell className="font-medium">{`INV-${inv.id.slice(-5)}`}</TableCell>
                     <TableCell>{`BK-${inv.bookingId.slice(-5)}`}</TableCell>
-                    <TableCell className="text-right">₹{(inv.amount || 0).toLocaleString()}</TableCell>
+                    <TableCell className="text-right">{formatINR(inv.amount || 0)}</TableCell>
                     <TableCell>{inv.dueDate ? format(new Date(inv.dueDate), 'dd MMM yyyy') : '—'}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(inv.status)} className="capitalize">

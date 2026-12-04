@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { formatINR } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -389,7 +390,7 @@ export function ImportBookingsDialog({ open, onOpenChange }: Props) {
                         <TableCell className="text-sm">{r.data.phone || '—'}</TableCell>
                         <TableCell className="text-sm capitalize">{r.data.bookingType}</TableCell>
                         <TableCell className="text-sm">{r.data.startDate ? r.data.startDate.toLocaleDateString() : '—'}</TableCell>
-                        <TableCell className="text-sm text-right">{r.data.total ? r.data.total.toLocaleString() : '—'}</TableCell>
+                        <TableCell className="text-sm text-right">{r.data.total ? formatINR(r.data.total) : '—'}</TableCell>
                         <TableCell className="text-sm capitalize">{r.data.status}</TableCell>
                         <TableCell className="text-sm">{r.data.supplier || '—'}</TableCell>
                       </TableRow>

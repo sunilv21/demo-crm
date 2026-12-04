@@ -10,6 +10,7 @@ import { useAppUser, useCollection, useFirestore, useMemoFirebase } from '@/fire
 import { collection, query, getDocs, where } from 'firebase/firestore';
 import type { Booking, Lead, Client } from '@/lib/types';
 import { bookingMadeDate } from '@/lib/booking-details';
+import { formatINR } from '@/lib/utils';
 import { packageAwareProfit } from '@/lib/booking-package';
 import { IndianRupee, Users, CreditCard, UserCheck, CheckCircle, TrendingUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -191,14 +192,14 @@ export default function DashboardPage() {
         {canViewRevenue && (
           <StatCard
             title="My Revenue"
-            value={`₹${(revenueView === 'total' ? totalRevenue : currentMonthRevenue).toLocaleString()}`}
+            value={formatINR(revenueView === 'total' ? totalRevenue : currentMonthRevenue)}
             icon={IndianRupee}
             isLoading={isLoading}
             variant="warning"
             description={
               revenueView === 'total'
-                ? `Last Month: ${lastMonthRevenue.toLocaleString()}`
-                : `Total: ${totalRevenue.toLocaleString()}`
+                ? `Last Month: ${formatINR(lastMonthRevenue)}`
+                : `Total: ${formatINR(totalRevenue)}`
             }
             valueClassName="text-lg"
             action={
@@ -217,14 +218,14 @@ export default function DashboardPage() {
         {canViewRevenue && (
           <StatCard
             title="My Profit"
-            value={`₹${(profitView === 'total' ? totalProfit : currentMonthProfit).toLocaleString()}`}
+            value={formatINR(profitView === 'total' ? totalProfit : currentMonthProfit)}
             icon={TrendingUp}
             isLoading={isLoading}
             variant="success"
             description={
               profitView === 'total'
-                ? `Last Month: ${lastMonthProfit.toLocaleString()}`
-                : `Total: ${totalProfit.toLocaleString()}`
+                ? `Last Month: ${formatINR(lastMonthProfit)}`
+                : `Total: ${formatINR(totalProfit)}`
             }
             valueClassName="text-lg"
             action={

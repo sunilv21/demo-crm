@@ -35,6 +35,7 @@ import {
   Trash2,
   Upload,
   CalendarIcon,
+  Package,
   X,
 } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/stat-card';
@@ -78,7 +79,7 @@ import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { ImportBookingsDialog } from '@/components/bookings/import-bookings-dialog';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
-import { clientSlug } from '@/lib/utils';
+import { clientSlug, formatINR } from '@/lib/utils';
 
 const ItineraryIcon = ({ type }: { type?: string }) => {
   switch (type) {
@@ -145,9 +146,13 @@ export default function BookingsPage() {
   }));
   const [agentFilter, setAgentFilter] = useState('All');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [addToPackageBooking, setAddToPackageBooking] = useState<Booking | null>(null);
+  const [addToPackageFormStep, setAddToPackageFormStep] = useState<1 | 2>(1);
+  const [linkToPackageBooking, setLinkToPackageBooking] = useState<Booking | null>(null);
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null);
   const [viewingBooking, setViewingBooking] = useState<Booking | null>(null);
   const [isBookingFormSubmitting, setIsBookingFormSubmitting] = useState(false);
+  const [bookingFormStep, setBookingFormStep] = useState<1 | 2>(1);
   const [bookingToCancel, setBookingToCancel] = useState<Booking | null>(null);
   const [bookingToDelete, setBookingToDelete] = useState<Booking | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -455,6 +460,46 @@ export default function BookingsPage() {
     toast({ title: 'Booking Created', description: `A new booking for ${newBookingData.clientName} has been created.` });
   };
 
+  const handleAddPackageSubBooking = (newBookingData: Omit<Booking, 'id'>) => {
+    if (!firestore || !addToPackageBooking) return;
+    const groupId = addToPackageBooking.packageGroupId || addToPackageBooking.id;
+    addDocumentNonBlocking(collection(firestore, 'bookings'), {
+      ...newBookingData,
+      packageGroupId: groupId,
+      packageIsPrimary: false,
+      total: 0,
+    });
+    // If the package booking itself doesn't have a packageGroupId yet, set it now.
+    if (!addToPackageBooking.packageGroupId) {
+      const pkgRef = doc(firestore, 'bookings', addToPackageBooking.id);
+      setDocumentNonBlocking(pkgRef, { packageGroupId: addToPackageBooking.id, packageIsPrimary: true }, { merge: true });
+    }
+    setAddToPackageBooking(null);
+    setAddToPackageFormStep(1);
+    toast({ title: 'Booking Added to Package', description: `A ${newBookingData.bookingType} booking has been added to this package.` });
+  };
+
+  // Link an EXISTING standalone booking into a package.
+  const handleLinkToPackage = (sourceBooking: Booking, packageBooking: Booking) => {
+    if (!firestore) return;
+    const groupId = packageBooking.packageGroupId || packageBooking.id;
+    // Update the source booking: link it and zero out its price (package price covers it).
+    setDocumentNonBlocking(doc(firestore, 'bookings', sourceBooking.id), {
+      packageGroupId: groupId,
+      packageIsPrimary: false,
+      total: 0,
+    }, { merge: true });
+    // Ensure the package booking itself is marked as primary.
+    if (!packageBooking.packageGroupId) {
+      setDocumentNonBlocking(doc(firestore, 'bookings', packageBooking.id), {
+        packageGroupId: packageBooking.id,
+        packageIsPrimary: true,
+      }, { merge: true });
+    }
+    setLinkToPackageBooking(null);
+    toast({ title: 'Booking Linked', description: `The ${sourceBooking.bookingType} booking has been linked to the package. Its selling price has been set to ₹0.` });
+  };
+
   const handleUpdateBooking = (updatedData: Omit<Booking, 'id'>) => {
       if (!firestore || !editingBooking) return;
       const bookingRef = doc(firestore, 'bookings', editingBooking.id);
@@ -563,7 +608,7 @@ export default function BookingsPage() {
             <Upload className="mr-2 h-4 w-4" />
             Import
           </Button>
-          <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+          <Dialog open={isFormOpen} onOpenChange={(open) => { setIsFormOpen(open); if (!open) setBookingFormStep(1); }}>
             <DialogTrigger asChild>
               <Button>
                 <PlusCircle className="mr-2 h-4 w-4" />
@@ -573,7 +618,7 @@ export default function BookingsPage() {
             <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] p-0 gap-0">
                 <DialogHeader className="sticky top-0 z-20 bg-background border-b px-6 py-4">
                   <DialogTitle>
-                    Create Booking
+                    {bookingFormStep === 1 ? 'Select Booking Type' : 'Create Booking'}
                   </DialogTitle>
                 </DialogHeader>
 
@@ -581,21 +626,18 @@ export default function BookingsPage() {
                   <BookingForm
                     onSubmit={handleAddBooking}
                     onSubmittingChange={setIsBookingFormSubmitting}
+                    onStepChange={setBookingFormStep}
                   />
                 </div>
 
-                <DialogFooter className="sticky bottom-0 z-20 bg-background border-t px-6 py-4 mt-0">
-                  <Button
-                    variant="outline"
-                    onClick={() => setIsFormOpen(false)}
-                  >
-                    Cancel
-                  </Button>
-
-                  <Button type="submit" form="booking-form" disabled={isBookingFormSubmitting}>
-                    Create Booking
-                  </Button>
-                </DialogFooter>
+                {bookingFormStep === 2 && (
+                  <DialogFooter className="sticky bottom-0 z-20 bg-background border-t px-6 py-4 mt-0">
+                    <Button variant="outline" onClick={() => setIsFormOpen(false)}>Cancel</Button>
+                    <Button type="submit" form="booking-form" disabled={isBookingFormSubmitting}>
+                      Create Booking
+                    </Button>
+                  </DialogFooter>
+                )}
 
             </DialogContent>
           </Dialog>
@@ -605,13 +647,13 @@ export default function BookingsPage() {
         <StatCard title="New Bookings Today" value={isLoading ? "..." : (displayBookings?.length || 0).toString()} />
         <StatCard title="Upcoming Departures" value={isLoading ? "..." : (displayBookings?.filter(b => new Date(b.startDate) > new Date()).length || 0).toString()} />
         {canViewRevenue && (
-          <StatCard title={`Revenue (${monthFilterLabel})`} value={isLoading ? "..." : `₹${totalRevenue.toLocaleString()}`} variant="warning" />
+          <StatCard title={`Revenue (${monthFilterLabel})`} value={isLoading ? "..." : formatINR(totalRevenue)} variant="warning" />
         )}
         {canViewRevenue && (
-          <StatCard title={`Profit (${monthFilterLabel})`} value={isLoading ? "..." : `₹${totalProfit.toLocaleString()}`} variant="success" />
+          <StatCard title={`Profit (${monthFilterLabel})`} value={isLoading ? "..." : formatINR(totalProfit)} variant="success" />
         )}
         {canViewRevenue && (
-          <StatCard title="Pending Payments" value={isLoading ? "..." : `₹${(scopedBookings.filter(b=>b.status === 'pending' || b.status === 'hold').reduce((acc, b) => acc + (b.total || 0), 0) || 0).toLocaleString()}`} />
+          <StatCard title="Pending Payments" value={isLoading ? "..." : formatINR(scopedBookings.filter(b=>b.status === 'pending' || b.status === 'hold').reduce((acc, b) => acc + (b.total || 0), 0) || 0)} />
         )}
       </div>
       <div className="bg-card border rounded-lg p-4 mb-6">
@@ -792,13 +834,22 @@ export default function BookingsPage() {
                   </TableCell>
                 ) : canViewRevenue ? (
                   <>
-                    <TableCell className="text-right">₹{(booking.total || 0).toLocaleString()}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">₹{(booking.supplierCost || 0).toLocaleString()}</TableCell>
+                    <TableCell className="text-right">{formatINR(booking.total || 0)}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatINR(booking.supplierCost || 0)}</TableCell>
                     {(() => {
+                      if (booking.packageGroupId && !booking.packageIsPrimary) {
+                        return (
+                          <TableCell className="text-right">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2 py-0.5 font-medium">
+                              <Package className="h-3 w-3" /> In Package
+                            </span>
+                          </TableCell>
+                        );
+                      }
                       const p = packageAwareProfit(booking, bookings ?? []);
                       return (
                         <TableCell className={`text-right font-semibold ${p >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                          ₹{p.toLocaleString()}
+                          {formatINR(p)}
                         </TableCell>
                       );
                     })()}
@@ -840,6 +891,16 @@ export default function BookingsPage() {
                       <DropdownMenuItem onSelect={() => setEditingBooking(booking)}>
                         <Pencil className="mr-2 h-4 w-4" />Edit
                       </DropdownMenuItem>
+                      {booking.bookingType === 'package' && (
+                        <DropdownMenuItem onSelect={() => { setAddToPackageBooking(booking); setAddToPackageFormStep(1); }}>
+                          <PlusCircle className="mr-2 h-4 w-4" />Add Booking to Package
+                        </DropdownMenuItem>
+                      )}
+                      {booking.bookingType !== 'package' && !booking.packageGroupId && (
+                        <DropdownMenuItem onSelect={() => setLinkToPackageBooking(booking)}>
+                          <Package className="mr-2 h-4 w-4" />Link to Package
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem onSelect={() => setPaymentsBooking(booking)}>
                         <Wallet className="mr-2 h-4 w-4" />Payments
                       </DropdownMenuItem>
@@ -1028,6 +1089,90 @@ export default function BookingsPage() {
         client={paymentsClient ?? null}
         onOpenChange={(open) => { if (!open) setPaymentsBooking(null); }}
       />
+
+      {/* Link existing booking to a package */}
+      {linkToPackageBooking && (() => {
+        const clientPackages = (bookings ?? []).filter(
+          b => b.clientId === linkToPackageBooking.clientId && b.bookingType === 'package' && b.id !== linkToPackageBooking.id
+        );
+        return (
+          <Dialog open={!!linkToPackageBooking} onOpenChange={(open) => !open && setLinkToPackageBooking(null)}>
+            <DialogContent className="max-w-md w-[95vw]">
+              <DialogHeader>
+                <DialogTitle>Link to Package</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3 py-2">
+                <p className="text-sm text-muted-foreground">
+                  Select the package this <strong>{linkToPackageBooking.bookingType}</strong> booking belongs to.
+                  Its selling price will be set to ₹0 — the package price covers it.
+                </p>
+                {clientPackages.length === 0 ? (
+                  <p className="text-sm text-muted-foreground bg-muted/50 rounded p-3">
+                    No package bookings found for this client. Create a package booking first.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {clientPackages.map(pkg => (
+                      <button
+                        key={pkg.id}
+                        type="button"
+                        onClick={() => handleLinkToPackage(linkToPackageBooking, pkg)}
+                        className="w-full text-left rounded-lg border p-3 hover:border-primary hover:bg-primary/5 transition-colors"
+                      >
+                        <div className="font-medium text-sm">{pkg.bookingDetails?.packageName || 'Package Booking'}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {pkg.destination || 'No destination'} · {new Date(pkg.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          {pkg.total ? ` · Package price: ${formatINR(pkg.total)}` : ''}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setLinkToPackageBooking(null)}>Cancel</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
+
+      {/* Add sub-booking to a package */}
+      <Dialog
+        open={!!addToPackageBooking}
+        onOpenChange={(open) => { if (!open) { setAddToPackageBooking(null); setAddToPackageFormStep(1); } }}
+      >
+        <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] p-0 gap-0">
+          <DialogHeader className="sticky top-0 z-20 bg-background border-b px-6 py-4">
+            <DialogTitle>
+              {addToPackageFormStep === 1 ? 'Select Booking Type' : 'Add Booking to Package'}
+            </DialogTitle>
+            {addToPackageBooking && (
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Package: {addToPackageBooking.clientName} · {addToPackageBooking.bookingDetails?.packageName || 'Unnamed Package'}
+              </p>
+            )}
+          </DialogHeader>
+          <div className="px-6 py-4">
+            {addToPackageBooking && (
+              <BookingForm
+                key={addToPackageBooking.id}
+                onSubmit={handleAddPackageSubBooking}
+                clientId={addToPackageBooking.clientId}
+                clientName={addToPackageBooking.clientName}
+                packageGroupId={addToPackageBooking.packageGroupId || addToPackageBooking.id}
+                onStepChange={setAddToPackageFormStep}
+              />
+            )}
+          </div>
+          {addToPackageFormStep === 2 && (
+            <DialogFooter className="sticky bottom-0 z-20 bg-background border-t px-6 py-4 mt-0">
+              <Button variant="outline" onClick={() => { setAddToPackageBooking(null); setAddToPackageFormStep(1); }}>Cancel</Button>
+              <Button type="submit" form="booking-form">Add to Package</Button>
+            </DialogFooter>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <EditBookingDateDialog
         open={!!dateEditTarget}

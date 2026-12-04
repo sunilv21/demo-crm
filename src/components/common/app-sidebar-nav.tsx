@@ -178,7 +178,7 @@ export function AppSidebarNav({ isMobile = false }: { isMobile?: boolean }) {
         )}
       >
         <Link href="/" className="flex items-center gap-2 font-semibold">
-          <Image src="/favicon.ico" alt="Sky Visa Logo" width={32} height={32} className="h-8 w-auto" />
+          <Image src="/wordmark.png" alt="Sky Visa Logo" width={160} height={48} className="h-10 w-auto object-contain" />
         </Link>
       </div>
       {role === 'finance' && (

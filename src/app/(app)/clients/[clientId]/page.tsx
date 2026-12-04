@@ -478,6 +478,79 @@ export default function ClientProfilePage() {
                 </div>
               </div>
             )}
+            {/* Documents & Links — inline below services */}
+            <div className="pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Documents & Links
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 gap-1 text-xs px-2"
+                  onClick={() => {
+                    setIsAddingLink((v) => !v);
+                    setNewLinkLabel('');
+                    setNewLinkUrl('');
+                    setTimeout(() => linkLabelRef.current?.focus(), 50);
+                  }}
+                >
+                  <Plus className="h-3 w-3" />
+                  Add
+                </Button>
+              </div>
+              {isAddingLink && (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 mb-2">
+                  <input
+                    ref={linkLabelRef}
+                    type="text"
+                    placeholder="Label"
+                    value={newLinkLabel}
+                    onChange={(e) => setNewLinkLabel(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
+                    className="flex-1 min-w-[100px] h-7 rounded-md border bg-background px-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <input
+                    type="url"
+                    placeholder="https://drive.google.com/..."
+                    value={newLinkUrl}
+                    onChange={(e) => setNewLinkUrl(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
+                    className="flex-[2] min-w-[160px] h-7 rounded-md border bg-background px-2 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <Button size="sm" className="h-7 px-2 text-xs shrink-0" onClick={handleAddDocumentLink} disabled={!newLinkLabel.trim() || !newLinkUrl.trim()}>Save</Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs shrink-0" onClick={() => setIsAddingLink(false)}>Cancel</Button>
+                </div>
+              )}
+              {(client.documentLinks ?? []).length > 0 ? (
+                <div className="space-y-1.5">
+                  {(client.documentLinks ?? []).map((link, i) => (
+                    <div key={i} className="flex items-center gap-1.5 group">
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex flex-1 items-center gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors min-w-0"
+                      >
+                        <Link2 className="h-3 w-3 shrink-0 text-muted-foreground" />
+                        <span className="flex-1 truncate">{link.label}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground opacity-60" />
+                      </a>
+                      <button
+                        onClick={() => handleRemoveDocumentLink(i)}
+                        className="h-6 w-6 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
+                        title="Remove"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : !isAddingLink && (
+                <p className="text-xs text-muted-foreground">No links yet — click Add.</p>
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -499,91 +572,6 @@ export default function ClientProfilePage() {
           </CardContent>
         </Card>
       )}
-
-      {/* ── Documents & Links ───────────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-1 pt-4 px-4">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <FolderOpen className="h-3.5 w-3.5" />
-              Documents & Links
-            </CardTitle>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 text-xs"
-              onClick={() => {
-                setIsAddingLink((v) => !v);
-                setNewLinkLabel('');
-                setNewLinkUrl('');
-                setTimeout(() => linkLabelRef.current?.focus(), 50);
-              }}
-            >
-              <Plus className="h-3 w-3" />
-              Add Link
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="px-4 pb-4 space-y-3">
-          {/* Inline add form */}
-          {isAddingLink && (
-            <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2.5">
-              <input
-                ref={linkLabelRef}
-                type="text"
-                placeholder="Label (e.g. Passport Docs)"
-                value={newLinkLabel}
-                onChange={(e) => setNewLinkLabel(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
-                className="flex-1 min-w-0 h-8 rounded-md border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              <input
-                type="url"
-                placeholder="https://drive.google.com/..."
-                value={newLinkUrl}
-                onChange={(e) => setNewLinkUrl(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') handleAddDocumentLink(); if (e.key === 'Escape') setIsAddingLink(false); }}
-                className="flex-[2] min-w-0 h-8 rounded-md border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              <Button size="sm" className="h-8 px-3 shrink-0" onClick={handleAddDocumentLink} disabled={!newLinkLabel.trim() || !newLinkUrl.trim()}>
-                Save
-              </Button>
-              <Button size="sm" variant="ghost" className="h-8 px-2 shrink-0" onClick={() => setIsAddingLink(false)}>
-                Cancel
-              </Button>
-            </div>
-          )}
-
-          {/* Existing links */}
-          {(client.documentLinks ?? []).length > 0 ? (
-            <div className="space-y-2">
-              {(client.documentLinks ?? []).map((link, i) => (
-                <div key={i} className="flex items-center gap-2 group">
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-1 items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-medium hover:bg-muted transition-colors min-w-0"
-                  >
-                    <Link2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <span className="flex-1 truncate">{link.label}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground opacity-60" />
-                  </a>
-                  <button
-                    onClick={() => handleRemoveDocumentLink(i)}
-                    className="h-7 w-7 flex items-center justify-center rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-all shrink-0"
-                    title="Remove link"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          ) : !isAddingLink && (
-            <p className="text-xs text-muted-foreground">No links added yet. Click "Add Link" to attach a Google Drive folder or any document URL.</p>
-          )}
-        </CardContent>
-      </Card>
 
       {/* ── Bookings & Logs ─────────────────────────────────────────── */}
       <ClientBookings clientId={clientId} />

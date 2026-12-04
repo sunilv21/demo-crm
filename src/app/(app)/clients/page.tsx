@@ -57,7 +57,7 @@ import {
                                                               import { Skeleton } from '@/components/ui/skeleton';
                                                               import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
                                                               import { ClientForm } from '@/components/forms/client-form';
-                                                              import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+                                                              import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
                                                               import { visaStatusGlow, copyToClipboard, cn, clientSlug } from '@/lib/utils';
                                                               import Link from 'next/link';
                                                               import { useToast } from '@/hooks/use-toast';
@@ -80,6 +80,7 @@ import type { DateRange } from 'react-day-picker';
                                                                                 import { FollowUpForm } from '@/components/forms/follow-up-form';
                                                                                 import { BookingForm } from '@/components/forms/booking-form';
 import { LastLogActivity } from '@/components/clients/last-log-activity';
+import { countryFlagUrl } from '@/lib/country-flag';
 import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { ImportClientsDialog } from '@/components/clients/import-clients-dialog';
 import { Globe, Upload, AlertTriangle, GitMerge } from 'lucide-react';
@@ -877,11 +878,23 @@ export default function ClientsPage() {
                         <TableRow key={client.id}>
                             <TableCell className="font-medium">
                                 <div className="flex items-center gap-3">
-                                <Avatar className="h-10 w-10 border" style={visaStatusGlow(client.visaStatus)}>
-                                    <AvatarFallback>
+                                {(() => {
+                                  const flagUrl = countryFlagUrl(client.preferredDestination);
+                                  return (
+                                    <Avatar className="h-10 w-10 border overflow-hidden" style={visaStatusGlow(client.visaStatus)}>
+                                      {flagUrl && (
+                                        <AvatarImage
+                                          src={flagUrl}
+                                          alt={client.preferredDestination ?? ''}
+                                          className="object-cover w-full h-full"
+                                        />
+                                      )}
+                                      <AvatarFallback className="bg-muted">
                                         <User className="h-5 w-5 text-muted-foreground" />
-                                    </AvatarFallback>
-                                </Avatar>
+                                      </AvatarFallback>
+                                    </Avatar>
+                                  );
+                                })()}
                                 <div>
                                     <Link href={`/clients/${clientSlug(client.name, client.id)}`} className="hover:underline">{client.name}</Link>
                                     <div className="text-sm text-muted-foreground truncate">{client.preferredDestination || 'No destination set'}</div>

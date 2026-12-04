@@ -57,14 +57,13 @@ export default function AuthLayout({
           {/* RIGHT: Logo */}
           <div className="hidden md:flex items-center justify-center">
             <div className="relative">
-              <div className="absolute -inset-1/2 rounded-full bg-gradient-to-tr from-blue-400 via-sky-300 to-teal-200 opacity-50 blur-3xl" />
               <Image
-                src="/favicon.ico"
+                src="/wordmark.png"
                 alt="Sky Visa"
-                width={480}
-                height={260}
+                width={700}
+                height={420}
                 priority
-                className="object-contain opacity-90"
+                className="object-contain"
               />
             </div>
           </div>

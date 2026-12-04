@@ -206,7 +206,14 @@ export default function ClientHistoryPage() {
                                 const ref = bookingReference(booking);
                                 return (
                                 <TableRow key={booking.id}>
-                                    <TableCell className="font-medium">{ref ? ref.value : '—'}</TableCell>
+                                    <TableCell>
+                                      {ref ? (
+                                        <div>
+                                          <div className="text-[10px] text-muted-foreground uppercase tracking-wide leading-none mb-0.5">{ref.label}</div>
+                                          <div className="font-medium">{ref.value}</div>
+                                        </div>
+                                      ) : '—'}
+                                    </TableCell>
                                     <TableCell className="capitalize">{booking.bookingType === 'car' ? 'Transfer' : (booking.bookingType || 'N/A')}</TableCell>
                                     <TableCell>{formatBookingDates(booking)}</TableCell>
                                     <TableCell className="text-sm text-muted-foreground">

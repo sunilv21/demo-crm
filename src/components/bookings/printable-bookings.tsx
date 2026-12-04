@@ -1,6 +1,7 @@
 'use client';
 
 import type { Booking, Client } from '@/lib/types';
+import { formatINR } from '@/lib/utils';
 import { buildDetailEntries, bookingReference } from '@/lib/booking-details';
 import { format, isValid } from 'date-fns';
 import { PrintSettings } from './print-settings-dialog';
@@ -38,7 +39,7 @@ const dstr = (value: any): string | null => {
   const d = fmtDate(value);
   return d ? format(d, 'dd MMM yyyy') : null;
 };
-const money = (n: number) => `₹${Math.round(n || 0).toLocaleString('en-IN')}`;
+const money = (n: number) => formatINR(Math.round(n || 0));
 const cap = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const bookingProfit = (b: Booking) => b.profit ?? ((b.total || 0) - (b.supplierCost || 0));
 const bookingBalance = (b: Booking) => b.balanceAmount ?? Math.max(0, (b.total || 0) - (b.amountPaid || 0));

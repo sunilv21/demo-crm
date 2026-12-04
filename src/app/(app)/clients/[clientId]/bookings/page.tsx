@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   PlusCircle,
   MoreHorizontal,
@@ -28,6 +27,9 @@ import {
   Archive,
   XCircle,
   RotateCcw,
+  Package,
+  Link2,
+  ChevronRight,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -54,7 +56,7 @@ import { useAppUser, useCollection, useDoc, useFirestore, useMemoFirebase, addDo
 import { collection, doc, query, where, serverTimestamp, getDoc } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useParams } from 'next/navigation';
-import { clientIdFromSlug } from '@/lib/utils';
+import { clientIdFromSlug, formatINR, cn } from '@/lib/utils';
 import Link from 'next/link';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
@@ -71,7 +73,7 @@ const ItineraryIcon = ({ type }: { type?: string }) => {
 
 const BookingRowSkeleton = () => (
   <TableRow>
-    <TableCell><Skeleton className="h-4 w-4" /></TableCell>
+    <TableCell className="pr-0"><Skeleton className="h-7 w-7 rounded" /></TableCell>
     <TableCell><Skeleton className="h-4 w-24" /></TableCell>
     <TableCell><Skeleton className="h-4 w-40" /></TableCell>
     <TableCell><Skeleton className="h-4 w-24" /></TableCell>
@@ -119,8 +121,10 @@ export default function ClientBookingsPage() {
   const [printBookings, setPrintBookings] = useState<Booking[] | null>(null);
   const [paymentsBooking, setPaymentsBooking] = useState<Booking | null>(null);
   const [cancelBooking, setCancelBooking] = useState<Booking | null>(null);
-  // Row selection for "print some of them" (e.g. 3 of 5).
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [addToPackageBooking, setAddToPackageBooking] = useState<Booking | null>(null);
+  const [linkToPackageBooking, setLinkToPackageBooking] = useState<Booking | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const toggleExpand = (id: string) => setExpanded(prev => ({ ...prev, [id]: !prev[id] }));
   const printContentRef = useRef<HTMLDivElement>(null);
 
   const clientRef = useMemoFirebase(() => {
@@ -161,6 +165,43 @@ export default function ClientBookingsPage() {
       { merge: true }
     );
     toast({ title: 'Booking Archived', description: 'Moved to the client’s Travel History.' });
+  };
+
+  const handleAddPackageSubBooking = (newBookingData: Omit<Booking, 'id'>) => {
+    if (!firestore || !addToPackageBooking) return;
+    const groupId = addToPackageBooking.packageGroupId || addToPackageBooking.id;
+    addDocumentNonBlocking(collection(firestore, 'bookings'), {
+      ...newBookingData,
+      packageGroupId: groupId,
+      packageIsPrimary: false,
+      total: 0,
+    });
+    if (!addToPackageBooking.packageGroupId) {
+      setDocumentNonBlocking(doc(firestore, 'bookings', addToPackageBooking.id), {
+        packageGroupId: addToPackageBooking.id,
+        packageIsPrimary: true,
+      }, { merge: true });
+    }
+    setAddToPackageBooking(null);
+    toast({ title: 'Sub-Booking Added', description: 'Booking added under the package.' });
+  };
+
+  const handleLinkToPackage = (packageBooking: Booking) => {
+    if (!firestore || !linkToPackageBooking) return;
+    const groupId = packageBooking.packageGroupId || packageBooking.id;
+    setDocumentNonBlocking(doc(firestore, 'bookings', linkToPackageBooking.id), {
+      packageGroupId: groupId,
+      packageIsPrimary: false,
+      total: 0,
+    }, { merge: true });
+    if (!packageBooking.packageGroupId) {
+      setDocumentNonBlocking(doc(firestore, 'bookings', packageBooking.id), {
+        packageGroupId: packageBooking.id,
+        packageIsPrimary: true,
+      }, { merge: true });
+    }
+    setLinkToPackageBooking(null);
+    toast({ title: 'Booking Linked', description: 'Booking linked to the package.' });
   };
 
   // The printable content (PrintableBookings) carries its own scoped .inv-*
@@ -263,16 +304,13 @@ export default function ClientBookingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookings, firestore]);
 
-  const allSelected = activeBookings.length > 0 && activeBookings.every((b) => selectedIds.has(b.id));
-  const toggleOne = (id: string) =>
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = () =>
-    setSelectedIds(allSelected ? new Set() : new Set(activeBookings.map((b) => b.id)));
+  // Package cost helpers — sum sub-booking supplier costs for a package row.
+  const packageSubCost = (pkg: Booking): number => {
+    const groupId = pkg.packageGroupId || pkg.id;
+    return activeBookings
+      .filter(b => b.packageGroupId === groupId && !b.packageIsPrimary)
+      .reduce((s, b) => s + (b.supplierCost || 0), 0);
+  };
 
   return (
     <>
@@ -284,18 +322,6 @@ export default function ClientBookingsPage() {
                 <Archive className="mr-2 h-4 w-4" />
                 Travel History ({archivedCount})
               </Link>
-            </Button>
-          )}
-          {selectedIds.size > 0 && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setPrintBookings(activeBookings.filter((b) => selectedIds.has(b.id)));
-                setPrintSettingsOpen(true);
-              }}
-            >
-              <Printer className="mr-2 h-4 w-4" />
-              Print Selected ({selectedIds.size})
             </Button>
           )}
           <Button
@@ -344,14 +370,7 @@ export default function ClientBookingsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[40px]">
-                    <Checkbox
-                      checked={allSelected}
-                      onCheckedChange={toggleAll}
-                      aria-label="Select all bookings"
-                      disabled={activeBookings.length === 0}
-                    />
-                  </TableHead>
+                  <TableHead className="w-[36px] pr-0"></TableHead>
                   <TableHead>Reference</TableHead>
                   <TableHead>Itinerary</TableHead>
                   <TableHead>Dates</TableHead>
@@ -368,17 +387,29 @@ export default function ClientBookingsPage() {
                   const ref = bookingReference(booking);
                   const detailEntries = buildDetailEntries(booking);
                   const cleared = isCleared(booking);
+                  const hasDetails = detailEntries.length > 0;
+                  const isOpen = !!expanded[booking.id];
                   return (
                   <Fragment key={booking.id}>
-                  <TableRow data-state={selectedIds.has(booking.id) ? 'selected' : undefined}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedIds.has(booking.id)}
-                        onCheckedChange={() => toggleOne(booking.id)}
-                        aria-label={`Select booking ${ref ? ref.value : ''}`}
-                      />
+                  <TableRow
+                    className={hasDetails ? 'cursor-pointer' : undefined}
+                    onClick={hasDetails ? () => toggleExpand(booking.id) : undefined}
+                  >
+                    <TableCell className="pr-0" onClick={e => e.stopPropagation()}>
+                      {hasDetails && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleExpand(booking.id)}>
+                          <ChevronRight className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-90')} />
+                        </Button>
+                      )}
                     </TableCell>
-                    <TableCell className="font-medium">{ref ? ref.value : '—'}</TableCell>
+                    <TableCell>
+                      {ref ? (
+                        <div>
+                          <div className="text-[10px] text-muted-foreground uppercase tracking-wide leading-none mb-0.5">{ref.label}</div>
+                          <div className="font-medium">{ref.value}</div>
+                        </div>
+                      ) : '—'}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center">
                         <ItineraryIcon type={booking.bookingType} />
@@ -390,13 +421,39 @@ export default function ClientBookingsPage() {
                       </div>
                     </TableCell>
                     <TableCell>{formatBookingDates(booking)}</TableCell>
-                    {canViewRevenue && <TableCell className="text-right">₹{(booking.total || 0).toLocaleString()}</TableCell>}
-                    {canViewRevenue && <TableCell className="text-right text-muted-foreground">₹{(booking.supplierCost || 0).toLocaleString()}</TableCell>}
                     {canViewRevenue && (() => {
-                      const p = booking.profit ?? ((booking.total || 0) - (booking.supplierCost || 0));
+                      const isSubBooking = !!booking.packageGroupId && booking.bookingType !== 'package';
+                      if (isSubBooking) {
+                        return (
+                          <TableCell className="text-right">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2 py-0.5 font-medium">
+                              <Package className="h-3 w-3" /> In Package
+                            </span>
+                          </TableCell>
+                        );
+                      }
+                      return <TableCell className="text-right">{formatINR(booking.total || 0)}</TableCell>;
+                    })()}
+                    {canViewRevenue && (() => {
+                      const cost = booking.bookingType === 'package' ? packageSubCost(booking) : (booking.supplierCost || 0);
+                      return <TableCell className="text-right text-muted-foreground">{formatINR(cost)}</TableCell>;
+                    })()}
+                    {canViewRevenue && (() => {
+                      const isSubBooking = !!booking.packageGroupId && booking.bookingType !== 'package';
+                      if (isSubBooking) {
+                        return (
+                          <TableCell className="text-right">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2 py-0.5 font-medium">
+                              <Package className="h-3 w-3" /> In Package
+                            </span>
+                          </TableCell>
+                        );
+                      }
+                      const cost = booking.bookingType === 'package' ? packageSubCost(booking) : (booking.supplierCost || 0);
+                      const p = (booking.total || 0) - cost;
                       return (
                         <TableCell className={`text-right font-semibold ${p >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                          ₹{p.toLocaleString()}
+                          {formatINR(p)}
                         </TableCell>
                       );
                     })()}
@@ -423,7 +480,7 @@ export default function ClientBookingsPage() {
                       </Badge>
                       {booking.status === 'cancelled' && booking.refundStatus && (booking.refundAmount ?? 0) > 0 && (
                         <div className={`mt-1 text-xs ${booking.refundStatus === 'processed' ? 'text-green-600' : 'text-yellow-700'}`}>
-                          {booking.refundStatus === 'processed' ? 'Refunded' : 'Refund pending'} ₹{(booking.refundAmount ?? 0).toLocaleString()}
+                          {booking.refundStatus === 'processed' ? 'Refunded' : 'Refund pending'} {formatINR(booking.refundAmount ?? 0)}
                         </div>
                       )}
                     </TableCell>
@@ -480,11 +537,23 @@ export default function ClientBookingsPage() {
                               Cancel / Refund
                             </DropdownMenuItem>
                           )}
+                          {booking.bookingType === 'package' && (
+                            <DropdownMenuItem onSelect={() => setAddToPackageBooking(booking)}>
+                              <Package className="mr-2 h-4 w-4" />
+                              Add Sub-Booking
+                            </DropdownMenuItem>
+                          )}
+                          {booking.bookingType !== 'package' && !booking.packageGroupId && (
+                            <DropdownMenuItem onSelect={() => setLinkToPackageBooking(booking)}>
+                              <Link2 className="mr-2 h-4 w-4" />
+                              Link to Package
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                  {detailEntries.length > 0 && (
+                  {hasDetails && isOpen && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={canViewRevenue ? 9 : 6} className="pt-0">
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 rounded-md bg-muted/40 p-3 text-xs">
@@ -585,6 +654,69 @@ export default function ClientBookingsPage() {
         booking={cancelBooking ? (bookings?.find((b) => b.id === cancelBooking.id) ?? cancelBooking) : null}
         onOpenChange={(open) => { if (!open) setCancelBooking(null); }}
       />
+
+      {/* Add sub-booking under a package */}
+      <Dialog open={!!addToPackageBooking} onOpenChange={(open) => !open && setAddToPackageBooking(null)}>
+        <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] p-0 gap-0">
+          <DialogHeader className="sticky top-0 z-20 bg-background border-b px-6 py-4">
+            <DialogTitle>Add Sub-Booking to Package</DialogTitle>
+          </DialogHeader>
+          <div className="px-6 py-4">
+            {client && addToPackageBooking && (
+              <BookingForm
+                onSubmit={handleAddPackageSubBooking}
+                clientId={client.id}
+                clientName={client.name}
+                packageGroupId={addToPackageBooking.packageGroupId || addToPackageBooking.id}
+              />
+            )}
+          </div>
+          <DialogFooter className="sticky bottom-0 z-20 bg-background border-t px-6 py-4 mt-0">
+            <Button variant="outline" onClick={() => setAddToPackageBooking(null)}>Cancel</Button>
+            <Button type="submit" form="booking-form">Add Booking</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Link an existing booking to a package */}
+      <Dialog open={!!linkToPackageBooking} onOpenChange={(open) => !open && setLinkToPackageBooking(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Link to Package</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <p className="text-sm text-muted-foreground">Select a package booking to link this booking under:</p>
+            {activeBookings.filter((b) => b.bookingType === 'package' && b.id !== linkToPackageBooking?.id).length === 0 ? (
+              <p className="text-sm text-muted-foreground italic">No package bookings found for this client.</p>
+            ) : (
+              activeBookings
+                .filter((b) => b.bookingType === 'package' && b.id !== linkToPackageBooking?.id)
+                .map((pkg) => {
+                  const ref = bookingReference(pkg);
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => handleLinkToPackage(pkg)}
+                      className="w-full text-left rounded-lg border p-3 hover:bg-accent transition-colors text-sm"
+                    >
+                      <div className="font-medium flex items-center gap-2">
+                        <Package className="h-4 w-4 text-muted-foreground" />
+                        {ref ? ref.value : pkg.id.slice(0, 8)}
+                      </div>
+                      {pkg.startDate && (
+                        <div className="text-xs text-muted-foreground mt-0.5">{formatBookingDates(pkg)}</div>
+                      )}
+                    </button>
+                  );
+                })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setLinkToPackageBooking(null)}>Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Hidden printable content — a single booking when printing one row, else all */}
       <div className="print-content hidden" ref={printContentRef}>

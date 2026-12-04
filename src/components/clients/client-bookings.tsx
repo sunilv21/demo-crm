@@ -1,8 +1,9 @@
 "use client";
 
 import { collection, query, where } from "firebase/firestore";
-import { useAppUser, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import type { Booking } from "@/lib/types";
+import { useAppUser, useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking, useDoc } from "@/firebase";
+import type { Booking, Client } from "@/lib/types";
+import { formatINR } from "@/lib/utils";
 import { buildDetailEntries, bookingReference, formatBookingDates } from "@/lib/booking-details";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -16,11 +17,14 @@ import {
   TableHeader,
   TableRow,
 } from "../ui/table";
-import Link from "next/link";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import { BookingForm } from "../forms/booking-form";
+import { doc } from "firebase/firestore";
 import { Fragment, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Plane, Flag, Bed, Car, Package, PlusCircle, ChevronRight, Stamp } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 const ItineraryIcon = ({ type }: { type?: string }) => {
   const t = type?.toLowerCase();
@@ -39,23 +43,6 @@ const typeLabel = (type?: string) => {
   return type ? type.charAt(0).toUpperCase() + type.slice(1) : "N/A";
 };
 
-const visaStatusLabel: Record<string, string> = {
-  toStart: "To Start",
-  inProcess: "In Process",
-  applied: "Applied",
-  approved: "Approved",
-  rejected: "Rejected",
-  completed: "Completed",
-};
-
-const visaStatusClass: Record<string, string> = {
-  toStart: "bg-slate-100 text-slate-700 border-slate-200",
-  inProcess: "bg-blue-100 text-blue-800 border-blue-200",
-  applied: "bg-yellow-100 text-yellow-800 border-yellow-200",
-  approved: "bg-green-100 text-green-800 border-green-200",
-  rejected: "bg-red-100 text-red-800 border-red-200",
-  completed: "bg-purple-100 text-purple-800 border-purple-200",
-};
 
 const BookingRowSkeleton = ({ cols }: { cols: number }) => (
   <TableRow>
@@ -71,8 +58,15 @@ export function ClientBookings({ clientId }: { clientId: string }) {
   const firestore = useFirestore();
   const { canViewRevenue } = useAppUser();
   const params = useParams();
-  // Use the raw URL param (slug) for nav links so the slug stays in the URL.
+  const { toast } = useToast();
   const clientSlugParam = params.clientId as string;
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  const clientRef = useMemoFirebase(() => {
+    if (!firestore || !clientId) return null;
+    return doc(firestore, 'clients', clientId);
+  }, [firestore, clientId]);
+  const { data: client } = useDoc<Client>(clientRef);
 
   const bookingsQuery = useMemoFirebase(() => {
     if (!firestore || !clientId) return null;
@@ -83,14 +77,28 @@ export function ClientBookings({ clientId }: { clientId: string }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const toggle = (id: string) => setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  const handleAddBooking = (newBookingData: Omit<Booking, 'id'>) => {
+    if (!firestore) return;
+    addDocumentNonBlocking(collection(firestore, 'bookings'), { ...newBookingData });
+    setIsFormOpen(false);
+    toast({ title: 'Booking Created', description: `New booking added.` });
+  };
+
   const sortedBookings = useMemo(() => {
     return [...(bookings ?? [])].sort(
       (a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()
     );
   }, [bookings]);
 
-  // Expander · Reference · Itinerary · Dates · [Customer · Cost · Profit] · Visa Status · Status
-  const colCount = canViewRevenue ? 9 : 6;
+  const packageSubCost = (pkg: Booking): number => {
+    const groupId = pkg.packageGroupId || pkg.id;
+    return (bookings ?? [])
+      .filter(b => b.packageGroupId === groupId && b.bookingType !== 'package')
+      .reduce((s, b) => s + (b.supplierCost || 0), 0);
+  };
+
+  // Expander · Reference · Itinerary · Dates · [Customer · Cost · Profit] · Status
+  const colCount = canViewRevenue ? 8 : 5;
 
   if (error) return <p className="text-destructive">Error: {error.message}</p>;
 
@@ -99,13 +107,32 @@ export function ClientBookings({ clientId }: { clientId: string }) {
       <CardHeader>
         <div className="flex flex-row items-center justify-between">
           <CardTitle>Bookings</CardTitle>
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/clients/${clientSlugParam}/bookings`}>
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Manage
-            </Link>
+          <Button variant="outline" size="sm" onClick={() => setIsFormOpen(true)}>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Create New Booking
           </Button>
         </div>
+
+        <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+          <DialogContent className="max-w-3xl w-[95vw] max-h-[90vh] p-0 gap-0">
+            <DialogHeader className="sticky top-0 z-20 bg-background border-b px-6 py-4">
+              <DialogTitle>Create New Booking</DialogTitle>
+            </DialogHeader>
+            <div className="px-6 py-4 overflow-y-auto">
+              {client && (
+                <BookingForm
+                  onSubmit={handleAddBooking}
+                  clientId={client.id}
+                  clientName={client.name}
+                />
+              )}
+            </div>
+            <DialogFooter className="sticky bottom-0 z-20 bg-background border-t px-6 py-4">
+              <Button variant="outline" onClick={() => setIsFormOpen(false)}>Cancel</Button>
+              <Button type="submit" form="booking-form">Create Booking</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto rounded-lg">
@@ -119,7 +146,6 @@ export function ClientBookings({ clientId }: { clientId: string }) {
                 {canViewRevenue && <TableHead className="text-right">Customer</TableHead>}
                 {canViewRevenue && <TableHead className="text-right">Cost</TableHead>}
                 {canViewRevenue && <TableHead className="text-right">Profit</TableHead>}
-                <TableHead>Visa Status</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -151,7 +177,14 @@ export function ClientBookings({ clientId }: { clientId: string }) {
                             </Button>
                           )}
                         </TableCell>
-                        <TableCell className="font-medium">{ref ? ref.value : "—"}</TableCell>
+                        <TableCell>
+                          {ref ? (
+                            <div>
+                              <div className="text-[10px] text-muted-foreground uppercase tracking-wide leading-none mb-0.5">{ref.label}</div>
+                              <div className="font-medium">{ref.value}</div>
+                            </div>
+                          ) : '—'}
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center">
                             <ItineraryIcon type={booking.bookingType} />
@@ -159,32 +192,42 @@ export function ClientBookings({ clientId }: { clientId: string }) {
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap">{formatBookingDates(booking)}</TableCell>
-                        {canViewRevenue && (
-                          <TableCell className="text-right">₹{(booking.total || 0).toLocaleString()}</TableCell>
-                        )}
-                        {canViewRevenue && (
-                          <TableCell className="text-right text-muted-foreground">
-                            ₹{(booking.supplierCost || 0).toLocaleString()}
-                          </TableCell>
-                        )}
-                        {canViewRevenue &&
-                          (() => {
-                            const p = booking.profit ?? ((booking.total || 0) - (booking.supplierCost || 0));
+                        {canViewRevenue && (() => {
+                          const isSubBooking = !!booking.packageGroupId && booking.bookingType !== 'package';
+                          if (isSubBooking) {
                             return (
-                              <TableCell className={`text-right font-semibold ${p >= 0 ? "text-green-600" : "text-red-600"}`}>
-                                ₹{p.toLocaleString()}
+                              <TableCell className="text-right">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2 py-0.5 font-medium">
+                                  <Package className="h-3 w-3" /> In Package
+                                </span>
                               </TableCell>
                             );
-                          })()}
-                        <TableCell>
-                          {booking.visaStatus ? (
-                            <Badge variant="outline" className={visaStatusClass[booking.visaStatus] ?? ""}>
-                              {visaStatusLabel[booking.visaStatus] ?? booking.visaStatus}
-                            </Badge>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </TableCell>
+                          }
+                          return <TableCell className="text-right">{formatINR(booking.total || 0)}</TableCell>;
+                        })()}
+                        {canViewRevenue && (() => {
+                          const cost = booking.bookingType === 'package' ? packageSubCost(booking) : (booking.supplierCost || 0);
+                          return <TableCell className="text-right text-muted-foreground">{formatINR(cost)}</TableCell>;
+                        })()}
+                        {canViewRevenue && (() => {
+                          const isSubBooking = !!booking.packageGroupId && booking.bookingType !== 'package';
+                          if (isSubBooking) {
+                            return (
+                              <TableCell className="text-right">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs px-2 py-0.5 font-medium">
+                                  <Package className="h-3 w-3" /> In Package
+                                </span>
+                              </TableCell>
+                            );
+                          }
+                          const cost = booking.bookingType === 'package' ? packageSubCost(booking) : (booking.supplierCost || 0);
+                          const p = (booking.total || 0) - cost;
+                          return (
+                            <TableCell className={`text-right font-semibold ${p >= 0 ? "text-green-600" : "text-red-600"}`}>
+                              {formatINR(p)}
+                            </TableCell>
+                          );
+                        })()}
                         <TableCell>
                           <Badge
                             variant={

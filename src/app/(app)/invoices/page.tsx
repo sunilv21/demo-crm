@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { formatINR } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Search, MoreHorizontal, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -130,7 +131,7 @@ export default function InvoicesPage() {
               <TableRow key={invoice.id}>
                 <TableCell className="font-medium">{`INV-${invoice.id.slice(-5)}`}</TableCell>
                 <TableCell>{invoice.clientName}</TableCell>
-                <TableCell>₹{invoice.amount.toLocaleString()}</TableCell>
+                <TableCell>{formatINR(invoice.amount)}</TableCell>
                 <TableCell>{new Date(invoice.dueDate).toLocaleDateString()}</TableCell>
                 <TableCell>
                   <Badge 

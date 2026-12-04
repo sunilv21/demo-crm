@@ -16,19 +16,23 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
   CalendarIcon,
+  Check,
+  ChevronsUpDown,
   Package,
   Plane,
   Bed,
   Car,
   MapPinned,
+  Phone,
   PlusCircle,
   Stamp,
   X,
 } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
-import { cn } from '@/lib/utils';
+import { cn, formatINR } from '@/lib/utils';
 import { format } from 'date-fns';
 import {
   Select,
@@ -44,7 +48,8 @@ import {
 } from '@/components/ui/tabs';
 import type { Booking, Client, Hotel } from '@/lib/types';
 import { useAppUser, useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking } from '@/firebase';
-import { addDoc, collection, query, serverTimestamp, where } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDoc, collection, doc, query, serverTimestamp, where } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { HotelPicker } from '@/components/bookings/hotel-picker';
 import { HotelForm } from '@/components/forms/hotel-form';
@@ -154,15 +159,24 @@ interface BookingFormProps {
   booking?: Booking;
   clientId?: string;
   clientName?: string;
+  packageGroupId?: string;
+  onStepChange?: (step: 1 | 2) => void;
 }
 
-export function BookingForm({ onSubmit, booking, clientId, clientName: initialClientName }: BookingFormProps) {
+export function BookingForm({ onSubmit, booking, clientId, clientName: initialClientName, packageGroupId, onStepChange }: BookingFormProps) {
   const { user } = useUser();
   const { canViewRevenue, isAdminOrManager } = useAppUser();
   const firestore = useFirestore();
   const [isStartDatePickerOpen, setIsStartDatePickerOpen] = useState(false);
   const [isEndDatePickerOpen, setIsEndDatePickerOpen] = useState(false);
   const [addingNewClient, setAddingNewClient] = useState(false);
+  const [clientComboOpen, setClientComboOpen] = useState(false);
+  const [step, setStep] = useState<1 | 2>(booking ? 2 : 1);
+  const goToStep = (s: 1 | 2) => { setStep(s); onStepChange?.(s); };
+  const [syncDatesToClient, setSyncDatesToClient] = useState(true);
+  const [datesFromClient, setDatesFromClient] = useState(false);
+  const [linkToPackage, setLinkToPackage] = useState(!!packageGroupId);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>(packageGroupId || '');
 
   // Non-admins may only list their own clients (server-enforced).
   const clientsQuery = useMemoFirebase(() => {
@@ -253,6 +267,18 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
   }, [firestore, selectedBookingType]);
   const { data: savedHotels, isLoading: isLoadingHotels } = useCollection<Hotel>(hotelsQuery);
 
+  // Package bookings for this client — shown in the "Link to Package" picker.
+  const packageBookingsQuery = useMemoFirebase(() => {
+    const resolvedClientId = clientId || form.getValues('clientId');
+    if (!firestore || !resolvedClientId) return null;
+    return query(
+      collection(firestore, 'bookings'),
+      where('clientId', '==', resolvedClientId),
+      where('bookingType', '==', 'package'),
+    );
+  }, [firestore, clientId]);
+  const { data: clientPackages } = useCollection<Booking>(packageBookingsQuery);
+
   const applyHotel = (hotel: Hotel) => {
     form.setValue('details.hotelId', hotel.id);
     form.setValue('details.hotelName', hotel.name);
@@ -275,6 +301,20 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
       appendApplicant({ name: '', passportNumber: '', validFrom: '', validUntil: '' });
     }
   }, [selectedBookingType, applicantFields.length, appendApplicant]);
+
+  // Auto-fill travel dates from client's preferred dates when package is selected.
+  const watchedClientId = form.watch('clientId');
+  useEffect(() => {
+    if (selectedBookingType !== 'package' || !clients || !watchedClientId) return;
+    const client = clients.find(c => c.id === watchedClientId);
+    if (!client?.preferredTravelDates) return;
+    const { from, to } = client.preferredTravelDates;
+    if (from) form.setValue('startDate', new Date(from));
+    if (to)   form.setValue('endDate',   new Date(to));
+    if (from || to) setDatesFromClient(true);
+  // Run only when the client selection or booking type changes, not on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchedClientId, selectedBookingType, clients]);
 
   // Only show endDate if NOT (flight AND one-way) and NOT activity
   // Visa validity is captured per applicant, so no booking-level end date.
@@ -363,6 +403,8 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
       profit: (values.total ?? 0) - (values.supplierCost ?? 0),
       progress: progressMap[values.status] ?? 0,
       ...(agentId ? { agentId } : {}),
+      ...(selectedPackageId ? { packageGroupId: selectedPackageId, packageIsPrimary: false } : {}),
+      ...(linkToPackage ? { total: 0 } : {}),
       ...auditFields,
     };
 
@@ -388,139 +430,211 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
       }
     });
 
+    // Sync travel dates back to the client's preferred dates when it's a package booking.
+    if (values.bookingType === 'package' && syncDatesToClient && resolvedClientId && firestore) {
+      const clientRef = doc(firestore, 'clients', resolvedClientId);
+      setDocumentNonBlocking(clientRef, {
+        preferredTravelDates: {
+          from: values.startDate.toISOString(),
+          to: values.endDate ? values.endDate.toISOString() : null,
+        },
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+
     onSubmit(payload as Omit<Booking, 'id'>);
+  }
+
+  // Inline "Add to Package" header element — rendered on every detail section's header row.
+  const PackageCheckHeader = selectedBookingType !== 'package' ? (
+    <div className="ml-auto flex flex-col items-end gap-1">
+      <label className="flex items-center gap-2 text-sm font-normal cursor-pointer select-none text-muted-foreground hover:text-foreground transition-colors">
+        <Checkbox
+          checked={linkToPackage}
+          onCheckedChange={(checked) => {
+            setLinkToPackage(!!checked);
+            if (!checked) setSelectedPackageId('');
+          }}
+        />
+        <Package className="h-3.5 w-3.5" />
+        Add to Package
+      </label>
+      {linkToPackage && (
+        <div className="mt-2 w-56 space-y-1.5">
+          {(!clientPackages || clientPackages.length === 0) ? (
+            <p className="text-xs text-muted-foreground italic">No package bookings found.</p>
+          ) : (
+            clientPackages.map((pkg) => {
+              const isSelected = selectedPackageId === (pkg.packageGroupId || pkg.id);
+              return (
+                <button
+                  key={pkg.id}
+                  type="button"
+                  onClick={() => setSelectedPackageId(isSelected ? '' : (pkg.packageGroupId || pkg.id))}
+                  className={cn(
+                    'flex items-center gap-2 w-full rounded-md border px-2.5 py-1.5 text-xs transition-all text-left',
+                    isSelected ? 'border-primary bg-primary/5 text-primary' : 'border-border hover:border-primary/50 hover:bg-accent'
+                  )}
+                >
+                  <div className={cn('h-3.5 w-3.5 rounded-sm border flex items-center justify-center shrink-0', isSelected ? 'bg-primary border-primary' : 'border-muted-foreground')}>
+                    {isSelected && <Check className="h-2.5 w-2.5 text-primary-foreground" />}
+                  </div>
+                  <span className="flex-1 truncate font-medium">{pkg.destination || 'Package'}</span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  const BOOKING_TYPES = [
+    { value: 'flight',   label: 'Flight',    icon: Plane },
+    { value: 'hotel',    label: 'Hotel',     icon: Bed },
+    { value: 'car',      label: 'Transfer',  icon: Car },
+    { value: 'activity', label: 'Activity',  icon: MapPinned },
+    { value: 'visa',     label: 'Visa',      icon: Stamp },
+    { value: 'package',  label: 'Package',   icon: Package },
+    { value: 'other',    label: 'Other',     icon: PlusCircle },
+  ] as const;
+
+  if (step === 1) {
+    return (
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Select a booking type to continue</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {BOOKING_TYPES.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => {
+                form.setValue('bookingType', value);
+                goToStep(2);
+              }}
+              className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-border bg-background p-5 text-sm font-medium transition-all hover:border-primary hover:bg-primary/5 hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <Icon className="h-7 w-7" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleSubmit)} id="booking-form" className="space-y-4">
+
         <FormField
           control={form.control}
           name="clientId"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between">
-                <FormLabel>Customer</FormLabel>
-                {!clientId && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0 text-xs"
-                    onClick={() => {
-                      const next = !addingNewClient;
-                      setAddingNewClient(next);
-                      field.onChange('');
-                      form.setValue('newClientName', '');
-                    }}
-                  >
-                    {addingNewClient ? 'Select existing customer' : '+ Add new customer'}
-                  </Button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <FormLabel className="shrink-0">Customer</FormLabel>
+                <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+                  <FormControl className="flex-1">
+                    {addingNewClient && !clientId ? (
+                      <Input placeholder="Enter new customer name" {...form.register('newClientName')} />
+                    ) : (
+                      <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            role="combobox"
+                            aria-expanded={clientComboOpen}
+                            disabled={!!clientId || isLoadingClients}
+                            className="w-full justify-between font-normal"
+                          >
+                            {field.value
+                              ? (() => { const c = clients?.find(c => c.id === field.value); return c ? <span>{c.name}{c.phone && <span className="ml-2 text-muted-foreground text-xs">{c.phone}</span>}</span> : 'Select a customer'; })()
+                              : (isLoadingClients ? 'Loading...' : 'Search customer...')}
+                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[300px] p-0" align="start">
+                          <Command>
+                            <CommandInput placeholder="Search by name or phone..." />
+                            <CommandList>
+                              <CommandEmpty>No customer found.</CommandEmpty>
+                              <CommandGroup>
+                                {clients?.map((c) => (
+                                  <CommandItem
+                                    key={c.id}
+                                    value={`${c.name} ${c.phone ?? ''}`}
+                                    onSelect={() => { field.onChange(c.id); setClientComboOpen(false); }}
+                                  >
+                                    <Check className={cn('mr-2 h-4 w-4 shrink-0', field.value === c.id ? 'opacity-100' : 'opacity-0')} />
+                                    <div className="flex flex-col">
+                                      <span>{c.name}</span>
+                                      {c.phone && <span className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{c.phone}</span>}
+                                    </div>
+                                  </CommandItem>
+                                ))}
+                              </CommandGroup>
+                            </CommandList>
+                          </Command>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  </FormControl>
+                  {!clientId && (
+                    <Button type="button" variant="link" className="h-auto p-0 text-xs shrink-0"
+                      onClick={() => { const next = !addingNewClient; setAddingNewClient(next); field.onChange(''); form.setValue('newClientName', ''); }}>
+                      {addingNewClient ? 'Select existing' : '+ Add new'}
+                    </Button>
+                  )}
+                </div>
+                {!booking && (
+                  <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                    {(() => { const t = BOOKING_TYPES.find(t => t.value === selectedBookingType); const Icon = t?.icon ?? Plane; return <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary"><Icon className="h-3 w-3" />{t?.label}</span>; })()}
+                    <button type="button" className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground" onClick={() => goToStep(1)}>Change</button>
+                  </div>
                 )}
               </div>
-              {addingNewClient && !clientId ? (
-                <FormControl>
-                  <Input placeholder="Enter new customer name" {...form.register('newClientName')} />
-                </FormControl>
-              ) : (
-                <Select
-                  onValueChange={field.onChange}
-                  value={field.value}
-                  disabled={!!clientId || isLoadingClients}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue
-                        placeholder={isLoadingClients ? 'Loading customers...' : 'Select a customer'}
-                      />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {clients?.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
               <FormMessage />
             </FormItem>
           )}
         />
 
-        <FormField
-          control={form.control}
-          name="bookingType"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Booking Type</FormLabel>
-              <Tabs
-                value={field.value}
-                onValueChange={field.onChange}
-                className="w-full"
-              >
-                <TabsList className="grid w-full grid-cols-4 sm:grid-cols-7 h-auto">
-                  <TabsTrigger value="flight">
-                    <Plane className="h-4 w-4 mr-2" />
-                    Flight
-                  </TabsTrigger>
-                  <TabsTrigger value="hotel">
-                    <Bed className="h-4 w-4 mr-2" />
-                    Hotel
-                  </TabsTrigger>
-                  <TabsTrigger value="car">
-                    <Car className="h-4 w-4 mr-2" />
-                    Transfer
-                  </TabsTrigger>
-                  <TabsTrigger value="activity">
-                    <MapPinned className="h-4 w-4 mr-2" />
-                    Activity
-                  </TabsTrigger>
-                  <TabsTrigger value="visa">
-                    <Stamp className="h-4 w-4 mr-2" />
-                    Visa
-                  </TabsTrigger>
-                  <TabsTrigger value="package">
-                    <Package className="h-4 w-4 mr-2" />
-                    Package
-                  </TabsTrigger>
-                  <TabsTrigger value="other">
-                    <PlusCircle className="h-4 w-4 mr-2" />
-                    Other
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        {/* bookingType is set in step 1; hidden input keeps it in the form */}
+        <input type="hidden" {...form.register('bookingType')} />
 
         {selectedBookingType === 'flight' && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <h3 className="font-semibold text-lg">
-              Flight Details
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="border rounded-lg p-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-base">Flight Details</h3>
+              {PackageCheckHeader}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <Input placeholder="Airline" {...form.register('details.airline')} />
               <Input placeholder="PNR Number" {...form.register('details.pnr')} />
-              <Input placeholder="Booking Portal" {...form.register('bookingPortal')} />
               {!form.watch('isMultiCity') && (
-                <>
+                <div className="col-span-full grid grid-cols-2 gap-2">
                   <Input placeholder="Departure Airport" {...form.register('details.departureAirport')} />
                   <Input placeholder="Arrival Airport" {...form.register('details.arrivalAirport')} />
-                </>
+                </div>
               )}
-              <select
-                {...form.register('details.cabinClass')}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <option value="">Cabin Class</option>
-                <option value="economy">Economy</option>
-                <option value="business">Business</option>
-                <option value="first">First</option>
-              </select>
+              <div className="col-span-full grid grid-cols-2 gap-2 items-end">
+                <Input placeholder="Booking Portal" {...form.register('bookingPortal')} />
+                <div>
+                  <p className="text-sm font-medium mb-1">Cabin Class</p>
+                  <Tabs
+                    value={form.watch('details.cabinClass') || 'economy'}
+                    onValueChange={(val) => form.setValue('details.cabinClass', val)}
+                  >
+                    <TabsList className="w-full h-10">
+                      <TabsTrigger value="economy" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">Economy</TabsTrigger>
+                      <TabsTrigger value="business" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">Business</TabsTrigger>
+                      <TabsTrigger value="first" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">First Class</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </div>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <div className="flex items-center space-x-2">
                 <Checkbox
                   checked={form.watch('isOneWay')}
@@ -587,14 +701,16 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
                       type="date"
                       {...form.register(`sectors.${index}.departure`)}
                     />
-                    <select
-                      {...form.register(`sectors.${index}.cabinClass`)}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    <Tabs
+                      value={form.watch(`sectors.${index}.cabinClass`) || 'economy'}
+                      onValueChange={(val) => form.setValue(`sectors.${index}.cabinClass`, val)}
                     >
-                      <option value="economy">Economy</option>
-                      <option value="business">Business</option>
-                      <option value="first">First</option>
-                    </select>
+                      <TabsList className="w-full h-10">
+                        <TabsTrigger value="economy" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">Economy</TabsTrigger>
+                        <TabsTrigger value="business" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">Business</TabsTrigger>
+                        <TabsTrigger value="first" className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">First Class</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
                     <Input
                       placeholder="Ex : 9W123"
                       {...form.register(`sectors.${index}.flightNumber`)}
@@ -630,8 +746,60 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
               </div>
             )}
 
+            {/* Dates */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <FormField
+                control={form.control}
+                name="startDate"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Departure Date</FormLabel>
+                    <Popover open={isStartDatePickerOpen} onOpenChange={setIsStartDatePickerOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button variant={'outline'} className={cn('w-full pl-3 text-left font-normal', !field.value && 'text-muted-foreground')}>
+                            {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); const end = form.getValues('endDate'); if (date && end && end < date) form.setValue('endDate', undefined); setIsStartDatePickerOpen(false); }} initialFocus />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {showEndDate && (
+                <FormField
+                  control={form.control}
+                  name="endDate"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Return Date</FormLabel>
+                      <Popover open={isEndDatePickerOpen} onOpenChange={setIsEndDatePickerOpen}>
+                        <PopoverTrigger asChild>
+                          <FormControl>
+                            <Button variant={'outline'} className={cn('w-full pl-3 text-left font-normal', !field.value && 'text-muted-foreground')}>
+                              {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
+                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                            </Button>
+                          </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsEndDatePickerOpen(false); }} disabled={(date) => { const start = form.getValues('startDate'); if (!start) return false; const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()); return d < s; }} defaultMonth={form.getValues('startDate') || field.value} initialFocus />
+                        </PopoverContent>
+                      </Popover>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </div>
+
             {/* Passenger names — the traveller(s) the ticket is booked for */}
-            <div className="pt-1 space-y-2">
+            <div className="space-y-1.5">
               <FormLabel className="text-sm">Passenger Names ({passengerFields.length})</FormLabel>
               {passengerFields.map((f, index) => (
                 <div key={f.id} className="flex items-center gap-2">
@@ -653,13 +821,13 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
         )}
 
         {selectedBookingType === 'hotel' && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <h3 className="font-semibold text-lg">
-              Hotel Details
-            </h3>
+          <div className="border rounded-lg p-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-base">Hotel Details</h3>
+              {PackageCheckHeader}
+            </div>
 
             <div className="space-y-1">
-              <FormLabel className="text-sm">Select Saved Hotel</FormLabel>
               <div className="flex items-center gap-2">
                 <div className="flex-1">
                   <HotelPicker
@@ -679,7 +847,7 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <Input placeholder="Hotel Name" {...form.register('details.hotelName')} />
               <Input placeholder="Hotel Booking ID" {...form.register('details.hotelBookingId')} />
               <Input placeholder="City" {...form.register('details.city')} />
@@ -738,26 +906,47 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
         )}
 
         {selectedBookingType === 'car' && (
-          <div className="border rounded-lg p-4 space-y-4">
-            <h3 className="font-semibold text-lg">
-              Transfer Details
-            </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="border rounded-lg p-3 space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold text-base">Transfer Details</h3>
+              {PackageCheckHeader}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               <Input placeholder="Rental Company" {...form.register('details.rentalCompany')} />
-              <Input placeholder="Vehicle Type" {...form.register('details.vehicleType')} />
+              <Input placeholder="Vehicle No." {...form.register('details.vehicleNo')} />
               <Input placeholder="Pickup Location" {...form.register('details.pickupLocation')} />
               <Input placeholder="Drop Location" {...form.register('details.dropLocation')} />
               <Input placeholder="Driver Name" {...form.register('details.driverName')} />
               <Input placeholder="Driver Contact" {...form.register('details.driverContact')} />
+            </div>
+            <div>
+              <p className="text-sm font-medium mb-1">Vehicle Type</p>
+              <Tabs
+                value={form.watch('details.vehicleType') || 'car'}
+                onValueChange={(val) => form.setValue('details.vehicleType', val)}
+              >
+                <TabsList className="w-full h-10">
+                  {(['Car', 'Bus', 'Boat', 'Limo', 'Van'] as const).map((v) => (
+                    <TabsTrigger
+                      key={v}
+                      value={v.toLowerCase()}
+                      className="flex-1 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
+                    >
+                      {v}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
             </div>
           </div>
         )}
 
         {selectedBookingType === 'activity' && (
         <div className="border rounded-lg p-4 space-y-4">
-          <h3 className="font-semibold text-lg">
-            Activity Details
-          </h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-semibold text-lg">Activity Details</h3>
+            {PackageCheckHeader}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input placeholder="Activity Name" {...form.register('details.activityName')} />
             <Input placeholder="Location" {...form.register('details.location')} />
@@ -783,7 +972,10 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
 
       {selectedBookingType === 'visa' && (
         <div className="border rounded-lg p-4 space-y-4">
-          <h3 className="font-semibold text-lg">Visa Details</h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-semibold text-lg">Visa Details</h3>
+            {PackageCheckHeader}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
               <FormLabel>Visa Type</FormLabel>
@@ -893,200 +1085,238 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
         </div>
       )}
 
-      {selectedBookingType === 'other' && (
-        <div className="border rounded-lg p-4 space-y-4">
-          <h3 className="font-semibold text-lg">
-            Other Booking
-          </h3>
+      {selectedBookingType === 'package' && (
+        <div className="border rounded-lg p-3 space-y-3">
+          <h3 className="font-semibold text-base">Package Details</h3>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Service selector */}
+          <div>
+            <p className="text-sm font-medium mb-2">Included Services</p>
+            <div className="flex flex-wrap gap-2">
+              {([
+                { value: 'flight',   label: 'Flight',   icon: Plane },
+                { value: 'hotel',    label: 'Hotel',    icon: Bed },
+                { value: 'visa',     label: 'Visa',     icon: Stamp },
+                { value: 'transfer', label: 'Transfer', icon: Car },
+                { value: 'activity', label: 'Activity', icon: MapPinned },
+                { value: 'other',    label: 'Other',    icon: PlusCircle },
+              ] as const).map(({ value, label, icon: Icon }) => {
+                const selected: boolean = ((form.watch('details.packageServices') as string[]) || []).includes(value);
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      const current: string[] = (form.getValues('details.packageServices') as string[]) || [];
+                      form.setValue('details.packageServices', selected ? current.filter(s => s !== value) : [...current, value]);
+                    }}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium border transition-all',
+                      selected
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background text-muted-foreground border-border hover:border-primary hover:text-primary'
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <Input placeholder="Package Name" {...form.register('details.packageName')} />
+            <Input placeholder="Destination(s)" {...form.register('destination')} />
+            {(() => {
+              const start = form.watch('startDate');
+              const end = form.watch('endDate');
+              const nights = start && end
+                ? Math.max(0, Math.round((end.getTime() - start.getTime()) / 86400000))
+                : null;
+              return (
+                <div className="flex items-center gap-2">
+                  <Input
+                    readOnly
+                    tabIndex={-1}
+                    value={nights !== null ? `${nights} night${nights !== 1 ? 's' : ''}` : '—'}
+                    className="cursor-default text-muted-foreground bg-muted/40"
+                    placeholder="Nights (from travel dates)"
+                  />
+                </div>
+              );
+            })()}
+            <Input type="number" placeholder="No. of Pax" {...form.register('details.pax')} />
+          </div>
+
+          <Textarea placeholder="Package inclusions / notes…" rows={2} {...form.register('remarks')} />
+
+          <div className="flex items-start gap-2 bg-muted/50 rounded-md px-3 py-2">
+            <div className="flex-1 text-xs text-muted-foreground">
+              {datesFromClient
+                ? 'Travel dates auto-filled from this client\'s profile.'
+                : 'Travel dates will be saved to the client\'s profile when you create this booking.'}
+              {' '}Individual bookings (flights, hotels, etc.) are added separately and linked here.
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Checkbox
+                id="syncDates"
+                checked={syncDatesToClient}
+                onCheckedChange={(v) => setSyncDatesToClient(v as boolean)}
+              />
+              <label htmlFor="syncDates" className="text-xs text-muted-foreground cursor-pointer whitespace-nowrap">
+                Save dates to client
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedBookingType === 'other' && (
+        <div className="border rounded-lg p-3 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="font-semibold text-base">Other Booking</h3>
+            {PackageCheckHeader}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             <Input placeholder="Booking Name" {...form.register('details.bookingName')} />
             <Input placeholder="Reference Number" {...form.register('details.referenceNumber')} />
             <Input placeholder="Supplier" {...form.register('details.supplier')} />
             <Input placeholder="Description" {...form.register('details.description')} />
           </div>
-
         </div>
       )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="startDate"
-            render={({ field }) => (
-              <FormItem className="flex flex-col">
-                <FormLabel>
-                  {selectedBookingType === 'hotel'
-                    ? 'Check In'
-                    : selectedBookingType === 'car'
-                      ? 'Pickup Date'
-                      : selectedBookingType === 'activity'
-                        ? 'Activity Date'
-                        : selectedBookingType === 'visa'
-                          ? 'Application Date'
-                          : selectedBookingType === 'other'
-                            ? 'Booking Date'
-                            : 'Departure Date'}
-                </FormLabel>
-                <Popover open={isStartDatePickerOpen} onOpenChange={setIsStartDatePickerOpen}>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant={'outline'}
-                        className={cn(
-                          'w-full pl-3 text-left font-normal',
-                          !field.value && 'text-muted-foreground'
-                        )}
-                      >
-                        {field.value ? (
-                          format(field.value, 'PPP')
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                        <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value}
-                      onSelect={(date) => {
-                        field.onChange(date);
-                        // Keep the range valid: if the end date now precedes the
-                        // new start date, clear it so the user re-picks.
-                        const end = form.getValues('endDate');
-                        if (date && end && end < date) {
-                          form.setValue('endDate', undefined);
-                        }
-                        setIsStartDatePickerOpen(false);
-                      }}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          {showEndDate && (
+        {selectedBookingType !== 'flight' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FormField
               control={form.control}
-              name="endDate"
+              name="startDate"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
                   <FormLabel>
-                    {selectedBookingType === 'hotel'
-                      ? 'Check Out'
-                      : selectedBookingType === 'car'
-                        ? 'Drop Date'
-                        : selectedBookingType === 'other'
-                          ? 'Valid Until'
-                          : 'Return Date'}
+                    {selectedBookingType === 'hotel' ? 'Check In' : selectedBookingType === 'car' ? 'Pickup Date' : selectedBookingType === 'activity' ? 'Activity Date' : selectedBookingType === 'visa' ? 'Application Date' : selectedBookingType === 'package' ? 'Travel Start Date' : 'Booking Date'}
                   </FormLabel>
-                  <Popover open={isEndDatePickerOpen} onOpenChange={setIsEndDatePickerOpen}>
+                  <Popover open={isStartDatePickerOpen} onOpenChange={setIsStartDatePickerOpen}>
                     <PopoverTrigger asChild>
                       <FormControl>
-                        <Button
-                          variant={'outline'}
-                          className={cn(
-                            'w-full pl-3 text-left font-normal',
-                            !field.value && 'text-muted-foreground'
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, 'PPP')
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
+                        <Button variant={'outline'} className={cn('w-full pl-3 text-left font-normal', !field.value && 'text-muted-foreground')}>
+                          {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
                           <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                         </Button>
                       </FormControl>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={(date) => {
-                          field.onChange(date);
-                          setIsEndDatePickerOpen(false);
-                        }}
-                        // Can't check out / return before the start date — same day is
-                        // fine (e.g. a same-day transfer pickup & drop), so this only
-                        // blocks dates strictly earlier. Compared as plain
-                        // year/month/day triples (not raw Date instants) so it can never
-                        // be thrown off by either date carrying a non-midnight time.
-                        disabled={(date) => {
-                          const start = form.getValues('startDate');
-                          if (!start) return false;
-                          const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                          const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-                          return d < s;
-                        }}
-                        defaultMonth={form.getValues('startDate') || field.value}
-                        initialFocus
-                      />
+                      <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); const end = form.getValues('endDate'); if (date && end && end < date) form.setValue('endDate', undefined); setIsStartDatePickerOpen(false); }} initialFocus />
                     </PopoverContent>
                   </Popover>
                   <FormMessage />
                 </FormItem>
               )}
             />
-          )}
-        </div>
+            {showEndDate && (
+              <FormField
+                control={form.control}
+                name="endDate"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>
+                      {selectedBookingType === 'hotel' ? 'Check Out' : selectedBookingType === 'car' ? 'Drop Date' : selectedBookingType === 'package' ? 'Travel End Date' : selectedBookingType === 'other' ? 'Valid Until' : 'Return Date'}
+                    </FormLabel>
+                    <Popover open={isEndDatePickerOpen} onOpenChange={setIsEndDatePickerOpen}>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button variant={'outline'} className={cn('w-full pl-3 text-left font-normal', !field.value && 'text-muted-foreground')}>
+                            {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar mode="single" selected={field.value} onSelect={(date) => { field.onChange(date); setIsEndDatePickerOpen(false); }} disabled={(date) => { const start = form.getValues('startDate'); if (!start) return false; const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const s = new Date(start.getFullYear(), start.getMonth(), start.getDate()); return d < s; }} defaultMonth={form.getValues('startDate') || field.value} initialFocus />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </div>
+        )}
+
 
         {canViewRevenue && (
         <div className="border rounded-lg p-4 space-y-4">
           <h3 className="font-semibold text-lg">Cost Breakdown</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <FormField
-              control={form.control}
-              name="supplierCost"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Booking Price (₹)</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="Cost to us" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="total"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Customer Price (₹)</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="Price charged to customer" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormItem>
-              <FormLabel>Profit Margin</FormLabel>
-              <FormControl>
-                <Input
-                  readOnly
-                  tabIndex={-1}
-                  value={`₹ ${profit.toLocaleString('en-IN')} (${profitMargin.toFixed(1)}%)`}
-                  className={cn(
-                    'font-semibold cursor-default',
-                    profit > 0
-                      ? 'text-green-600'
-                      : profit < 0
-                        ? 'text-red-600'
-                        : 'text-muted-foreground'
-                  )}
-                />
-              </FormControl>
-            </FormItem>
+          {linkToPackage && (
+            <p className="text-xs text-muted-foreground bg-muted/50 rounded px-3 py-2">
+              Selling price is set on the package. Enter only the booking cost for this service.
+            </p>
+          )}
+          <div className={(selectedBookingType === 'package' || linkToPackage) ? 'grid grid-cols-1 gap-4' : 'grid grid-cols-1 md:grid-cols-3 gap-4'}>
+            {selectedBookingType !== 'package' && (
+              <FormField
+                control={form.control}
+                name="supplierCost"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Booking Price (₹)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="Cost to us" {...field} />
+                    </FormControl>
+                    {Number(field.value) > 0 && (
+                      <p className="text-xs text-muted-foreground">₹ {formatINR(Number(field.value))}</p>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {!linkToPackage && (
+              <FormField
+                control={form.control}
+                name="total"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{selectedBookingType === 'package' ? 'Package Selling Price (₹)' : 'Customer Price (₹)'}</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder={selectedBookingType === 'package' ? 'Total price charged to customer' : 'Price charged to customer'} {...field} />
+                    </FormControl>
+                    {Number(field.value) > 0 && (
+                      <p className="text-xs text-muted-foreground">{formatINR(Number(field.value))}</p>
+                    )}
+                    {selectedBookingType === 'package' && (
+                      <p className="text-xs text-muted-foreground">Service costs will be totalled automatically from individual bookings added under this package.</p>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+            {selectedBookingType !== 'package' && !linkToPackage && (
+              <FormItem>
+                <FormLabel>Profit Margin</FormLabel>
+                <FormControl>
+                  <Input
+                    readOnly
+                    tabIndex={-1}
+                    value={`₹ ${formatINR(profit)} (${profitMargin.toFixed(1)}%)`}
+                    className={cn(
+                      'font-semibold cursor-default',
+                      profit > 0
+                        ? 'text-green-600'
+                        : profit < 0
+                          ? 'text-red-600'
+                          : 'text-muted-foreground'
+                    )}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
           </div>
         </div>
         )}
-        {(selectedBookingType === 'visa' || selectedBookingType === 'package') && (
+        {selectedBookingType === 'visa' && (
           <FormField
             control={form.control}
             name="visaStatus"
@@ -1119,19 +1349,16 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
           render={({ field }) => (
             <FormItem>
               <FormLabel>Booking Status</FormLabel>
-              <Select onValueChange={field.onChange} value={field.value}>
-                <FormControl>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a status" />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  <SelectItem value="draft">Draft</SelectItem>
-                  <SelectItem value="hold">Hold</SelectItem>
-                  <SelectItem value="confirmed">Confirmed</SelectItem>
-                  <SelectItem value="cancelled">Cancelled</SelectItem>
-                </SelectContent>
-              </Select>
+              <FormControl>
+                <Tabs value={field.value} onValueChange={field.onChange}>
+                  <TabsList className="w-full h-10">
+                    <TabsTrigger value="draft"     className="flex-1 data-[state=active]:bg-muted-foreground data-[state=active]:text-background data-[state=active]:shadow-sm">Draft</TabsTrigger>
+                    <TabsTrigger value="hold"      className="flex-1 data-[state=active]:bg-yellow-500 data-[state=active]:text-white data-[state=active]:shadow-sm">Hold</TabsTrigger>
+                    <TabsTrigger value="confirmed" className="flex-1 data-[state=active]:bg-green-600 data-[state=active]:text-white data-[state=active]:shadow-sm">Confirmed</TabsTrigger>
+                    <TabsTrigger value="cancelled" className="flex-1 data-[state=active]:bg-destructive data-[state=active]:text-destructive-foreground data-[state=active]:shadow-sm">Cancelled</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}
