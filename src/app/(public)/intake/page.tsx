@@ -85,7 +85,7 @@ export default function IntakePage() {
       <div className="relative z-10 min-h-screen w-full flex flex-col justify-start py-8 sm:py-12 overflow-y-auto sm:items-center sm:justify-center">
           <div className="container max-w-3xl w-full">
               <div className="flex flex-col items-center text-center mb-8">
-                  <Image src="/favicon.ico" alt="Sky Visa Logo" width={100} height={48} className="h-12 w-auto mb-4" />
+                  <Image src="/favicon.ico" alt="Unfold Maps" width={100} height={48} className="h-12 w-auto mb-4" />
                   <h1 className="text-4xl font-bold tracking-tight text-white">Travel Inquiry</h1>
                   {org?.name && (
                       <span className="mt-3 inline-block rounded-full bg-white/15 px-4 py-1 text-sm font-medium text-white">
@@ -103,7 +103,7 @@ export default function IntakePage() {
                   isSubmitting={isSubmitting}
               />
               <p className="text-center text-xs text-white/60 mt-8">
-                  Powered by Sky Visa
+                  Powered by Unfold Maps
               </p>
           </div>
       </div>

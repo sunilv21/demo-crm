@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Sky Visa CRM',
-    short_name: 'Sky Visa CRM',
-    description: 'A CRM for travel agencies',
+    name: 'Unfold Maps CRM',
+    short_name: 'Unfold Maps',
+    description: 'CRM for Unfold Maps — travel agency & visa services',
     start_url: '/dashboard',
     display: 'standalone',
     background_color: '#ffffff',

@@ -480,17 +480,17 @@ function BrandStrip() {
         <div className="itin-bandhead-left">
           <div className="itin-bandhead-logo">
             <Image
-              src="/sky.png"
-              alt="Sky Tours &amp; Visa Consultant"
-              width={64}
-              height={64}
+              src="/Unfoldmaps-logo.png"
+              alt="Unfold Maps"
+              width={120}
+              height={67}
               className="object-contain"
               priority
             />
           </div>
           <div className="itin-bandhead-info">
-            <div className="itin-bandhead-brand">SKY TOURS &amp; VISA CONSULTANT</div>
-            <div className="itin-bandhead-tag">Your Trusted Travel Partner | skyvisa.in</div>
+            <div className="itin-bandhead-brand">UNFOLD MAPS</div>
+            <div className="itin-bandhead-tag">Your Trusted Travel Partner | unfoldmaps.com</div>
             <div className="itin-bandhead-addr">
               2nd Floor, Orbit Mall, Near C-21 Mall, Indore, Madhya Pradesh - 452010, India
             </div>
@@ -500,7 +500,7 @@ function BrandStrip() {
           <div>Phone: +91 8827 222177</div>
           <div>Phone: +91 88717 50058</div>
           <div>WhatsApp: +91 8827 581621</div>
-          <div>Email: info@skyvisa.in</div>
+          <div>Email: info@unfoldmaps.com</div>
         </div>
       </div>
       
@@ -531,8 +531,8 @@ function PageFooter({
       <div className="itin-footer-inner">
         <div className="itin-footer-row">
           <div className="itin-footer-brand">
-            <strong>Sky Tours &amp; Visa Consultant</strong>
-            &nbsp;&nbsp;|&nbsp;&nbsp;www.skyvisa.in
+            <strong>Unfold Maps</strong>
+            &nbsp;&nbsp;|&nbsp;&nbsp;unfoldmaps.com
           </div>
           <div className="itin-footer-page">
             {reference ? (
@@ -543,7 +543,7 @@ function PageFooter({
         </div>
         <div className="itin-footer-contacts">
           Phone: +91 8827 222177 &nbsp;|&nbsp; WhatsApp: +91 8827 581621 &nbsp;|&nbsp; Email:
-          info@skyvisa.in
+          info@unfoldmaps.com
         </div>
         <div className="itin-footer-disclaimer">
           This is an indicative travel itinerary. Final inclusions, hotels and pricing are subject

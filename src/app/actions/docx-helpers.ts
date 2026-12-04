@@ -211,13 +211,13 @@ export function buildRunningHeader(company: CompanyIdentity, rightText?: string)
 }
 
 // ---------- Letterhead banner ----------
-// The sky.png mark on the left, a thin navy divider bar, then the company
+// The Unfoldmaps-logo.png mark on the left, a thin navy divider bar, then the company
 // name (serif, bold, navy), address and contact line, with a gold rule
 // underneath. Sits once at the very top of the document body.
 let cachedLogo: Buffer | null = null;
 function loadLogo(): Buffer {
   if (!cachedLogo) {
-    cachedLogo = fs.readFileSync(path.join(process.cwd(), 'public', 'sky.png'));
+    cachedLogo = fs.readFileSync(path.join(process.cwd(), 'public', 'Unfoldmaps-logo.png'));
   }
   return cachedLogo;
 }
@@ -227,7 +227,7 @@ export function buildLetterhead(company: CompanyIdentity): (Paragraph | Table)[]
     [
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        children: [new ImageRun({ type: 'png', data: loadLogo(), transformation: { width: 92, height: 92 } })],
+        children: [new ImageRun({ type: 'png', data: loadLogo(), transformation: { width: 160, height: 89 } })],
       }),
     ],
     { width: 1500, borders: noBorders(), valign: VerticalAlignTable.CENTER, margins: { top: 0, bottom: 0, left: 0, right: 0 } }

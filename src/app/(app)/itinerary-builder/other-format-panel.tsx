@@ -1070,7 +1070,7 @@ function OtherFormatPreview({ data }: { data: OFItinerary }) {
           React and the other to OOXML. */}
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/sky.png" alt="Sky Tours & Visa Consultant" width={72} height={72} className="flex-shrink-0" />
+        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{AGENCY.name}</div>
@@ -1384,7 +1384,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
       <div className="h-1" style={{ background: 'linear-gradient(90deg, #1b3a63, #c8862a)' }} />
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/sky.png" alt="Sky Tours & Visa Consultant" width={72} height={72} className="flex-shrink-0" />
+        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{AGENCY.name}</div>
@@ -1768,7 +1768,7 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
       {/* Same letterhead every template uses — brand identity stays fixed. */}
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/sky.png" alt="Sky Tours & Visa Consultant" width={64} height={64} className="flex-shrink-0" />
+        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={115} height={64} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{AGENCY.name}</div>
@@ -2125,7 +2125,7 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
         />
         <div className="italic text-sm" style={{ fontFamily: 'Georgia, serif' }}>Because every journey deserves to be extraordinary.</div>
         <div className="text-xs mt-2 flex items-center justify-center gap-1.5">
-          <Globe className="h-3.5 w-3.5" /> www.skyvisa.in &nbsp;|&nbsp; {AGENCY.email} &nbsp;|&nbsp; {AGENCY.phones[0]}
+          <Globe className="h-3.5 w-3.5" /> unfoldmaps.com &nbsp;|&nbsp; {AGENCY.email} &nbsp;|&nbsp; {AGENCY.phones[0]}
         </div>
       </div>
     </div>

@@ -46,7 +46,7 @@ export function cleanFilenamePart(s: string): string {
  */
 export function safeFilename(label: string, subject: string | undefined, ext: string): string {
   const date = new Date().toISOString().slice(0, 10);
-  const parts = ['SkyVisa', cleanFilenamePart(label), subject ? cleanFilenamePart(subject) : '', date].filter(Boolean);
+  const parts = ['UnfoldMaps', cleanFilenamePart(label), subject ? cleanFilenamePart(subject) : '', date].filter(Boolean);
   return `${parts.join('-')}.${ext}`;
 }
 

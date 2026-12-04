@@ -164,13 +164,13 @@ export function AutoLogoutWatcher() {
       if (typeof window !== 'undefined' && 'Notification' in window) {
         try {
           if (Notification.permission === 'granted') {
-            new Notification('Sky Visa CRM — auto sign-out', {
+            new Notification('Unfold Maps CRM — auto sign-out', {
               body: 'End of shift reached. You have been signed out and punched out.',
             });
           } else if (Notification.permission !== 'denied') {
             const permission = await Notification.requestPermission();
             if (permission === 'granted') {
-              new Notification('Sky Visa CRM — auto sign-out', {
+              new Notification('Unfold Maps CRM — auto sign-out', {
                 body: 'End of shift reached. You have been signed out and punched out.',
               });
             }

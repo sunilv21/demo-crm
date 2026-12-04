@@ -38,7 +38,7 @@ const STATUS_STYLE: Record<BookingStatus, { label: string; icon: string; color: 
   draft: { label: 'DRAFT BOOKING', icon: 'ℹ', color: MUTED },
 };
 
-const AGENCY_LABEL = 'Sky Visa Consultancy';
+const AGENCY_LABEL = 'Unfold Maps';
 
 const DEFAULT_TERMS_LEFT = [
   'Booking is CONFIRMED. Standard hotel check-in / check-out timings apply.',
@@ -91,14 +91,14 @@ function computeNights(start?: string, end?: string): number | null {
   return Math.round((endUtc - startUtc) / 86400000);
 }
 
-// public/sky.png is a palette/indexed-color PNG (colorType 3) — fine for a
+// public/Unfoldmaps-logo.png is converted to standard RGBA PNG — fine for a
 // browser <img> or the `docx` library, but @react-pdf/renderer's PNG decoder
 // doesn't handle indexed color correctly and renders it corrupted. Re-encode
 // it to a standard RGBA PNG once (cached) before handing it to <Image>.
 let cachedLogo: Buffer | null = null;
 async function loadLogo(): Promise<Buffer> {
   if (!cachedLogo) {
-    const raw = fs.readFileSync(path.join(process.cwd(), 'public', 'sky.png'));
+    const raw = fs.readFileSync(path.join(process.cwd(), 'public', 'Unfoldmaps-logo.png'));
     const sharp = (await import('sharp')).default;
     cachedLogo = await sharp(raw).png().toBuffer();
   }
@@ -108,7 +108,7 @@ async function loadLogo(): Promise<Buffer> {
 const styles = StyleSheet.create({
   page: { padding: 28, fontFamily: 'Helvetica', fontSize: 9, color: TEXT },
   letterhead: { flexDirection: 'row', alignItems: 'center' },
-  logo: { width: 52, height: 52 },
+  logo: { width: 90, height: 50 },
   divider: { width: 2.5, alignSelf: 'stretch', backgroundColor: NAVY, marginHorizontal: 10 },
   lhText: { flex: 1 },
   coName: { fontFamily: 'Helvetica-Bold', fontSize: 16, color: NAVY, marginBottom: 2 },

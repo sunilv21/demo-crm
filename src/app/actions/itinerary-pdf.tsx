@@ -43,13 +43,13 @@ const MUTED = '#6B7280';
 const BORDER = '#CBD5E1';
 const LINK = '#4A86C8';
 
-// public/sky.png is a palette/indexed-color PNG — @react-pdf/renderer's PNG
+// public/Unfoldmaps-logo.png is converted to standard RGBA PNG — @react-pdf/renderer's PNG
 // decoder renders that corrupted, same issue voucher-pdf.tsx hit. Re-encode
 // to standard RGBA once (cached) before handing it to <Image>.
 let cachedLogo: Buffer | null = null;
 async function loadLogo(): Promise<Buffer> {
   if (!cachedLogo) {
-    const raw = fs.readFileSync(path.join(process.cwd(), 'public', 'sky.png'));
+    const raw = fs.readFileSync(path.join(process.cwd(), 'public', 'Unfoldmaps-logo.png'));
     const sharp = (await import('sharp')).default;
     cachedLogo = await sharp(raw).png().toBuffer();
   }
@@ -681,7 +681,7 @@ function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
         <View wrap={false} style={bStyles.contactBand}>
           <DiagonalCorner size={50} corner="bottom-right" />
           <Text style={bStyles.contactTagline}>Because every journey deserves to be extraordinary.</Text>
-          <Text style={bStyles.contactLine}>www.skyvisa.in   |   {AGENCY.email}   |   {AGENCY.phones[0]}</Text>
+          <Text style={bStyles.contactLine}>{AGENCY.web}   |   {AGENCY.email}   |   {AGENCY.phones[0]}</Text>
         </View>
       </Page>
     </Document>
@@ -1305,7 +1305,7 @@ const styles = StyleSheet.create({
   runningFooter: { position: 'absolute', bottom: 18, left: 28, right: 28, borderTopWidth: 1, borderTopColor: BORDER, paddingTop: 5, fontSize: 7, color: MUTED },
 
   letterhead: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
-  logo: { width: 48, height: 48 },
+  logo: { width: 90, height: 50 },
   letterheadDivider: { width: 2.5, alignSelf: 'stretch', backgroundColor: NAVY, marginHorizontal: 10 },
   coName: { fontFamily: 'Helvetica-Bold', fontSize: 15, color: NAVY, marginBottom: 2 },
   coAddress: { fontFamily: 'Helvetica-Bold', fontSize: 7.5, color: '#333333', marginBottom: 2 },

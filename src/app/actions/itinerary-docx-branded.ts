@@ -29,7 +29,7 @@ import {
   type RunPart,
 } from './docx-helpers';
 
-// Sky Visa brand orange. Kept local since docx-helpers.ts doesn't export it
+// Brand accent orange. Kept local since docx-helpers.ts doesn't export it
 // (only itinerary-docx-branded.ts uses this accent).
 const ORANGE = 'F05000';
 import {
