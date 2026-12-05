@@ -252,7 +252,15 @@ export default function ClientProfilePage() {
     );
   }, [websiteUser?.cloudDocsUrl, client?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (isLoading || !client) return <ClientProfileSkeleton />;
+  if (isLoading) return <ClientProfileSkeleton />;
+
+  if (!client) return (
+    <div className="flex flex-col items-center justify-center py-24 text-center gap-3">
+      <User className="h-12 w-12 text-muted-foreground" />
+      <h2 className="text-lg font-semibold">Client not found</h2>
+      <p className="text-sm text-muted-foreground">This client may have been deleted or the link is invalid.</p>
+    </div>
+  );
 
   if (
     !isAdminOrManager &&

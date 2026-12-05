@@ -4,7 +4,7 @@ import { useEffect, useCallback } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
 export function useFormPersistence<T extends Record<string, any>>(
-  key: string,
+  key: string | null | undefined,
   form: UseFormReturn<T>,
   debounceTime = 500
 ) {
@@ -36,14 +36,16 @@ export function useFormPersistence<T extends Record<string, any>>(
   
   // Watch for form changes and save them
   useEffect(() => {
+    if (!key) return;
     const subscription = watch((value) => {
       saveStateToLocalStorage(value as T);
     });
     return () => subscription.unsubscribe();
-  }, [watch, saveStateToLocalStorage]);
+  }, [key, watch, saveStateToLocalStorage]);
 
   // Load state from local storage on initial render
   useEffect(() => {
+    if (!key) return;
     try {
       const serializedState = window.localStorage.getItem(key);
       if (serializedState === null) {

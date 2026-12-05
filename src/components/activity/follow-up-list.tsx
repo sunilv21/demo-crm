@@ -10,6 +10,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   PlusCircle,
@@ -76,6 +77,14 @@ export function FollowUpList() {
   }, [ready, firestore]);
 
   const { data: followUps, isLoading } = useCollection<FollowUp>(followUpsQuery);
+
+  // Load all client IDs to detect follow-ups whose client has been deleted.
+  const allClientsQuery = useMemoFirebase(() => {
+    if (!ready) return null;
+    return collection(firestore!, 'clients');
+  }, [ready, firestore]);
+  const { data: allClients, isLoading: clientsLoading } = useCollection<Client>(allClientsQuery);
+  const validClientIds = useMemo(() => new Set((allClients ?? []).map((c) => c.id)), [allClients]);
 
   const filteredFollowUps = useMemo(() => {
     if (!followUps) return [];
@@ -254,10 +263,18 @@ export function FollowUpList() {
                   return (
                     <TableRow key={followUp.id} className={cn(followUp.done && 'text-muted-foreground')}>
                         <TableCell className="font-medium">
-                            <Link href={`/clients/${clientSlug(followUp.clientName ?? '', followUp.clientId)}`} className={cn("hover:underline flex items-center gap-2", !followUp.done && 'text-foreground' )}>
+                            {!clientsLoading && !validClientIds.has(followUp.clientId) ? (
+                              <span className="flex items-center gap-2 text-muted-foreground">
+                                <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />
+                                <span className="line-through">{followUp.clientName}</span>
+                                <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4">Deleted</Badge>
+                              </span>
+                            ) : (
+                              <Link href={`/clients/${clientSlug(followUp.clientName ?? '', followUp.clientId)}`} className={cn("hover:underline flex items-center gap-2", !followUp.done && 'text-foreground')}>
                                 <User className="h-4 w-4" />
                                 {followUp.clientName}
-                            </Link>
+                              </Link>
+                            )}
                         </TableCell>
                         <TableCell>
                             {followUp.clientEmail && (
@@ -300,7 +317,9 @@ export function FollowUpList() {
                                       Add Log
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => openEditDialog(followUp)}><Edit className="mr-2 h-4 w-4"/>Edit</DropdownMenuItem>
-                                    <DropdownMenuItem asChild><Link href={`/clients/${clientSlug(followUp.clientName ?? '', followUp.clientId)}`} className="flex items-center"><Eye className="mr-2 h-4 w-4"/>View Client</Link></DropdownMenuItem>
+                                    {!clientsLoading && validClientIds.has(followUp.clientId) && (
+                                      <DropdownMenuItem asChild><Link href={`/clients/${clientSlug(followUp.clientName ?? '', followUp.clientId)}`} className="flex items-center"><Eye className="mr-2 h-4 w-4"/>View Client</Link></DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem className="text-destructive" onSelect={(e) => { e.preventDefault(); setFollowUpToDelete(followUp); }}>
                                         <Trash2 className="mr-2 h-4 w-4" />
                                         Delete

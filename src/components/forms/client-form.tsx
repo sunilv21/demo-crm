@@ -249,7 +249,57 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
   const { countryNames, countryOptions, nationalities } = useCountries();
   const { user } = useUser();
   const { toast } = useToast();
-  const FORM_KEY = client ? `client-form-${client.id}` : 'new-client-form';
+  // Only persist form state for new clients — edits always load from the saved
+  // server data, so persisting draft state would just overwrite the real values.
+  const FORM_KEY = client ? null : 'new-client-form';
+
+  // Radix UI's Dialog FocusScope intercepts Tab at the document level and
+  // rebuilds its own tabbable list — it misses elements across section
+  // boundaries and loops back to the top. We take over Tab entirely:
+  // preventDefault + stopPropagation so neither Radix nor the browser acts,
+  // then manually move focus through the form's real tabbable elements in
+  // DOM order. Shift+Tab works in reverse; at the last field, Tab stops
+  // (no loop) so the user can dismiss the dialog naturally with Escape.
+  const formInnerRef = React.useRef<HTMLFormElement | null>(null);
+  React.useEffect(() => {
+    const el = formInnerRef.current;
+    if (!el) return;
+
+    function getTabbable(container: HTMLElement): HTMLElement[] {
+      return Array.from(
+        container.querySelectorAll<HTMLElement>(
+          'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((node) => {
+        if (node.tabIndex < 0) return false;
+        if (node.closest('[aria-hidden="true"]')) return false;
+        // skip elements that are not rendered (display:none / visibility:hidden)
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return true;
+      });
+    }
+
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const tabbable = getTabbable(el);
+      const idx = tabbable.indexOf(document.activeElement as HTMLElement);
+
+      if (e.shiftKey) {
+        const prev = idx > 0 ? tabbable[idx - 1] : tabbable[tabbable.length - 1];
+        prev?.focus();
+      } else {
+        if (idx < tabbable.length - 1) tabbable[idx + 1]?.focus();
+        // at last element: do nothing — user can Escape to close dialog
+      }
+    };
+
+    el.addEventListener('keydown', handler, { capture: true });
+    return () => el.removeEventListener('keydown', handler, { capture: true });
+  }, []);
 
   // When submit is blocked by validation, react-hook-form silently does nothing —
   // surface the first problem so the user (esp. on the public intake) knows why.
@@ -271,12 +321,12 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
     defaultValues: {
       name: client?.name || '',
       email: client?.email || '',
-      country: client?.phone ? parsePhoneNumber(client.phone)?.country : 'IN',
-      phone: client?.phone ? parsePhoneNumber(client.phone)?.nationalNumber : '',
+      country: client?.phone ? (parsePhoneNumber(client.phone)?.country ?? 'IN') : 'IN',
+      phone: client?.phone ? (parsePhoneNumber(client.phone)?.nationalNumber ?? client.phone) : '',
       travelPurpose: client?.travelPurpose || '',
       dateOfBirth: client?.dateOfBirth ? new Date(client.dateOfBirth) : undefined,
       gender: client?.gender,
-      nationality: client?.nationality || '',
+      nationality: client?.nationality || 'Indian',
       preferredDestination: client?.preferredDestination || '',
       preferredTravelDates: {
         from: client?.preferredTravelDates?.from ? new Date(client.preferredTravelDates.from) : undefined,
@@ -393,7 +443,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
       travelPurpose: '',
       dateOfBirth: undefined,
       gender: undefined,
-      nationality: '',
+      nationality: 'Indian',
       preferredDestination: '',
       preferredTravelDates: {
         from: undefined,
@@ -523,56 +573,11 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
 
   return (
     <Form {...form}>
-      <form ref={ref} id="client-form" onSubmit={form.handleSubmit(handleSubmit, handleInvalid)} className="space-y-6">
+      <form ref={(node) => { formInnerRef.current = node; if (typeof ref === 'function') ref(node); else if (ref) ref.current = node; }} id="client-form" onSubmit={form.handleSubmit(handleSubmit, handleInvalid)} className="space-y-6">
         <div className={cn(
           "rounded-xl border overflow-hidden divide-y",
           isPublicForm ? "bg-white/10 backdrop-blur-md border-white/20 divide-white/10" : "bg-card divide-border"
         )}>
-
-        {canAssign && (
-        <div className={sectionClass}>
-            <div>
-                <p className={sectionTitleClass}>Assignment</p>
-                <p className={sectionDescClass}>Assign this client to an employee who will handle it.</p>
-            </div>
-                <FormField
-                    control={form.control}
-                    name="assignedEmployees"
-                    render={({ field }) => (
-                        <FormItem>
-                            <FormLabel className={formLabelClass}>Assigned Employees</FormLabel>
-                            <div className="space-y-2">
-                                {staffUsers.map((u) => (
-                                    <div key={u.id} className="flex items-center space-x-2">
-                                        <input
-                                            type="checkbox"
-                                            id={`employee-${u.id}`}
-                                            checked={field.value?.includes(u.id) || false}
-                                            onChange={(e) => {
-                                                const currentValue = field.value || [];
-                                                if (e.target.checked) {
-                                                    field.onChange([...currentValue, u.id]);
-                                                } else {
-                                                    field.onChange(currentValue.filter((id: string) => id !== u.id));
-                                                }
-                                            }}
-                                            className="h-4 w-4 rounded border-gray-300"
-                                        />
-                                        <label
-                                            htmlFor={`employee-${u.id}`}
-                                            className={`text-sm ${isPublicForm ? 'text-white' : 'text-gray-700'}`}
-                                        >
-                                            {u.name}
-                                        </label>
-                                    </div>
-                                ))}
-                            </div>
-                            <FormMessage />
-                        </FormItem>
-                    )}
-                />
-        </div>
-        )}
 
         <div className={sectionClass}>
             <div className="flex items-start justify-between gap-2">
@@ -581,7 +586,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                     <p className={sectionDescClass}>Provide the main contact details for the client.</p>
                 </div>
                 {!isPublicForm && (
-                    <Button type="button" variant="ghost" size="sm" onClick={handleClearForm} className="text-destructive hover:text-destructive shrink-0 h-7 px-2 text-xs">
+                    <Button type="button" variant="ghost" size="sm" tabIndex={-1} onClick={handleClearForm} className="text-destructive hover:text-destructive shrink-0 h-7 px-2 text-xs">
                         Clear Form
                     </Button>
                 )}
@@ -692,18 +697,30 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
                                 <FormLabel className={formLabelClass}>Gender</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                <FormControl>
-                                    <SelectTrigger className={formSelectTriggerClass}>
-                                    <SelectValue placeholder="Select gender" />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent className={formSelectContentClass}>
-                                    <SelectItem value="male">Male</SelectItem>
-                                    <SelectItem value="female">Female</SelectItem>
-                                    <SelectItem value="other">Other</SelectItem>
-                                </SelectContent>
-                                </Select>
+                                <div className="flex gap-2 flex-wrap">
+                                  {[
+                                    { value: 'male',   label: 'Male'   },
+                                    { value: 'female', label: 'Female' },
+                                    { value: 'other',  label: 'Other'  },
+                                  ].map(({ value, label }) => (
+                                    <button
+                                      key={value}
+                                      type="button"
+                                      tabIndex={-1}
+                                      onClick={() => field.onChange(field.value === value ? undefined : value)}
+                                      className={cn(
+                                        'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                                        field.value === value
+                                          ? 'bg-primary text-primary-foreground border-primary'
+                                          : isPublicForm
+                                            ? 'border-white/30 text-white/80 hover:bg-white/10'
+                                            : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                                      )}
+                                    >
+                                      {label}
+                                    </button>
+                                  ))}
+                                </div>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -794,6 +811,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                             type="button"
                             variant="outline"
                             size="sm"
+                            tabIndex={-1}
                             onClick={() => append({ name: "", type: "adult" })}
                         >
                             <PlusCircle className="mr-2 h-4 w-4" />
@@ -815,26 +833,30 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                         render={({ field }) => (
                         <FormItem className="flex flex-col">
                             <FormLabel className={formLabelClass}>Travel Purpose</FormLabel>
-
-                            <FormControl>
-                            <Select
-                                value={field.value}
-                                onValueChange={field.onChange}
-                            >
-                                <SelectTrigger className={formSelectTriggerClass}>
-                                <SelectValue placeholder="Select purpose" />
-                                </SelectTrigger>
-
-                                <SelectContent className={formSelectContentClass}>
-                                <SelectItem value="leisure">Leisure</SelectItem>
-                                <SelectItem value="tourism">Tourism</SelectItem>
-                                <SelectItem value="visit">Visit</SelectItem>
-                                <SelectItem value="business">Business</SelectItem>
-                                <SelectItem value="family">Family</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            </FormControl>
-
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {[
+                                { value: 'tourism',  label: 'Tourist'  },
+                                { value: 'business', label: 'Business' },
+                                { value: 'visit',    label: 'Visit'    },
+                              ].map(({ value, label }) => (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  tabIndex={-1}
+                                  onClick={() => field.onChange(field.value === value ? '' : value)}
+                                  className={cn(
+                                    'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                                    field.value === value
+                                      ? 'bg-primary text-primary-foreground border-primary'
+                                      : isPublicForm
+                                        ? 'border-white/30 text-white/80 hover:bg-white/10'
+                                        : 'border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
+                                  )}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
                             <FormMessage />
                         </FormItem>
                         )}
@@ -951,6 +973,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                         type="button"
                         variant="outline"
                         size="sm"
+                        tabIndex={-1}
                         onClick={() => appendTrip({ destination: '', from: undefined, to: undefined })}
                     >
                         <PlusCircle className="mr-2 h-4 w-4" />
@@ -1058,6 +1081,51 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                 )}
                 />
         </div>
+
+        {canAssign && (
+        <div className={sectionClass}>
+            <div>
+                <p className={sectionTitleClass}>Assignment</p>
+                <p className={sectionDescClass}>Assign this client to an employee who will handle it.</p>
+            </div>
+                <FormField
+                    control={form.control}
+                    name="assignedEmployees"
+                    render={({ field }) => (
+                        <FormItem>
+                            <FormLabel className={formLabelClass}>Assigned Employees</FormLabel>
+                            <div className="space-y-2">
+                                {staffUsers.map((u) => (
+                                    <div key={u.id} className="flex items-center space-x-2">
+                                        <input
+                                            type="checkbox"
+                                            id={`employee-${u.id}`}
+                                            checked={field.value?.includes(u.id) || false}
+                                            onChange={(e) => {
+                                                const currentValue = field.value || [];
+                                                if (e.target.checked) {
+                                                    field.onChange([...currentValue, u.id]);
+                                                } else {
+                                                    field.onChange(currentValue.filter((id: string) => id !== u.id));
+                                                }
+                                            }}
+                                            className="h-4 w-4 rounded border-gray-300"
+                                        />
+                                        <label
+                                            htmlFor={`employee-${u.id}`}
+                                            className={`text-sm ${isPublicForm ? 'text-white' : 'text-gray-700'}`}
+                                        >
+                                            {u.name}
+                                        </label>
+                                    </div>
+                                ))}
+                            </div>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+        </div>
+        )}
 
         {!isPublicForm && (
         <div className={sectionClass}>

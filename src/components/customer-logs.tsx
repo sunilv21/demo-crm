@@ -6,6 +6,7 @@ import type { CustomerLog, Client } from "@/lib/types";
 import { Skeleton } from "./ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Avatar, AvatarFallback } from "./ui/avatar";
+import { Badge } from "./ui/badge";
 import { format } from 'date-fns';
 import Link from "next/link";
 import { clientSlug } from "@/lib/utils";
@@ -50,6 +51,14 @@ export function CustomerLogs({ clientId }: { clientId?: string }) {
   }, [ready, clientId, isAdminOrManager, authUser, firestore]);
   const { data: myClients } = useCollection<Client>(myClientsQuery);
   const myClientIds = useMemo(() => new Set((myClients ?? []).map((c) => c.id)), [myClients]);
+
+  // Load all clients (IDs only needed) to detect deleted ones in the global feed.
+  const allClientsQuery = useMemoFirebase(() => {
+    if (!ready || clientId) return null;
+    return collection(firestore!, 'clients');
+  }, [ready, firestore, clientId]);
+  const { data: allClients, isLoading: clientsLoading } = useCollection<Client>(allClientsQuery);
+  const validClientIds = useMemo(() => new Set((allClients ?? []).map((c) => c.id)), [allClients]);
 
   const scopedLogs = useMemo(() => {
     if (clientId || isAdminOrManager) return logs ?? [];
@@ -113,9 +122,16 @@ export function CustomerLogs({ clientId }: { clientId?: string }) {
                                 {!clientId && log.clientName && (
                                     <>
                                         {' on '}
-                                        <Link href={`/clients/${clientSlug(log.clientName ?? '', log.clientId)}`} className="font-semibold text-primary hover:underline">
+                                        {!clientsLoading && !validClientIds.has(log.clientId) ? (
+                                          <span className="inline-flex items-center gap-1.5">
+                                            <span className="font-semibold text-muted-foreground line-through">{log.clientName}</span>
+                                            <Badge variant="destructive" className="text-[10px] px-1.5 py-0 h-4">Deleted</Badge>
+                                          </span>
+                                        ) : (
+                                          <Link href={`/clients/${clientSlug(log.clientName ?? '', log.clientId)}`} className="font-semibold text-primary hover:underline">
                                             {log.clientName}
-                                        </Link>
+                                          </Link>
+                                        )}
                                     </>
                                 )}
                             </p>

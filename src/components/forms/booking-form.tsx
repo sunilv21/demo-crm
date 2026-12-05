@@ -353,6 +353,7 @@ export function BookingForm({ onSubmit, booking, clientId, clientName: initialCl
         name: newName,
         status: 'prospect',
         avatar: '',
+        nationality: 'Indian',
         // The creator owns the client they add inline (shows in their client list).
         assignedEmployees: [user.uid],
         createdAt: serverTimestamp(),
