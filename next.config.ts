@@ -12,13 +12,22 @@ const nextConfig: NextConfig = {
     },
   },
   // firebase-admin/auth pulls in jwks-rsa -> jose, which is ESM-only; letting
-  // the bundler (Turbopack in prod builds too, as of Next 16) inline it into
-  // the serverless function produces a broken require() of that ESM file at
-  // runtime ("ERR_REQUIRE_ESM"), 500ing every API route that imports
-  // firebase-admin. Marking it external skips bundling it — Node's own
-  // require resolves it from node_modules at runtime instead, same as it
-  // already works in local `next dev`.
-  serverExternalPackages: ['firebase-admin'],
+  // the bundler inline it produces ERR_REQUIRE_ESM at runtime. Marking all
+  // firebase-admin sub-paths AND their deep ESM-only deps as external so
+  // Node.js resolves them natively instead of going through webpack.
+  serverExternalPackages: [
+    'firebase-admin',
+    'firebase-admin/app',
+    'firebase-admin/auth',
+    'firebase-admin/firestore',
+    'firebase-admin/storage',
+    'firebase-admin/messaging',
+    '@google-cloud/firestore',
+    'google-auth-library',
+    'google-gax',
+    'jwks-rsa',
+    'jose',
+  ],
   // The voucher .docx generator (src/app/actions/docx-helpers.ts) reads
   // public/Unfoldmaps-logo.png off disk at runtime via fs.readFileSync rather than
   // importing it — Next's serverless file tracing only bundles files it can

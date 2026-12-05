@@ -24,7 +24,17 @@ function sortByCreatedAt<T extends { createdAt: string | null }>(arr: T[]): T[] 
 }
 
 export async function GET() {
-  const db = websiteDb();
+  let db: ReturnType<typeof websiteDb>;
+  try {
+    db = websiteDb();
+  } catch (initErr: any) {
+    console.error('[website-applications GET] websiteDb init error:', initErr?.message);
+    return NextResponse.json(
+      { ok: false, error: `Firebase init error: ${initErr?.message ?? 'unknown'}` },
+      { status: 500 }
+    );
+  }
+
   if (!db) {
     return NextResponse.json(
       { ok: false, error: 'Website Firebase not configured. Add WEBSITE_FIREBASE_SERVICE_ACCOUNT to your environment.' },

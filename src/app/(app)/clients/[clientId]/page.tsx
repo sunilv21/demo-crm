@@ -320,7 +320,7 @@ export default function ClientProfilePage() {
 
         {/* Action buttons in banner */}
         <div className="absolute top-3 right-3 flex gap-2">
-          {/* Status — direct dropdown */}
+          {/* Client Status dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-sm transition-opacity hover:opacity-80 ${statusCfg.cls}`}>
@@ -328,7 +328,7 @@ export default function ClientProfilePage() {
                 <ChevronRight className="h-3 w-3" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel className="text-xs text-muted-foreground">Client Status</DropdownMenuLabel>
               <DropdownMenuGroup>
                 {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
@@ -343,7 +343,18 @@ export default function ClientProfilePage() {
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuGroup>
-              <DropdownMenuSeparator />
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Visa Status dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold shadow-sm transition-opacity hover:opacity-80 ${visaCfg ? visaCfg.cls : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400'}`}>
+                {visaCfg ? visaCfg.label : 'Visa Status'}
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel className="text-xs text-muted-foreground">Visa Status</DropdownMenuLabel>
               <DropdownMenuGroup>
                 {Object.entries(VISA_CONFIG).map(([key, cfg]) => (
