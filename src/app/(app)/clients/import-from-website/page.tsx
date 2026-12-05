@@ -125,7 +125,13 @@ export default function ImportFromWebsitePage() {
     setError(null);
     try {
       const res = await fetch('/api/website-applications');
-      const json = await res.json();
+      const text = await res.text();
+      let json: any;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error(`Server returned an unexpected response (HTTP ${res.status}). Check that WEBSITE_FIREBASE_SERVICE_ACCOUNT is configured and the server has been restarted.`);
+      }
       if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load');
       setApplications(json.applications ?? []);
       setConsultations(json.consultations ?? []);

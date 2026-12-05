@@ -33,9 +33,17 @@ export function usePersistedState<T>(key: string, initial: T, debounceMs = 400) 
     clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
       try {
-        window.localStorage.setItem(key, JSON.stringify(value));
+        const serialized = JSON.stringify(value);
+        // Skip if the payload is over 2 MB — itineraries with large embedded
+        // images can exceed localStorage's 5 MB per-origin quota. The data is
+        // not lost (it lives in React state), just not persisted this cycle.
+        if (serialized.length > 2_000_000) return;
+        window.localStorage.setItem(key, serialized);
       } catch (error) {
-        console.error(`Could not persist state for "${key}":`, error);
+        // QuotaExceededError — silently drop; the value still lives in state.
+        if ((error as any)?.name !== 'QuotaExceededError') {
+          console.error(`Could not persist state for "${key}":`, error);
+        }
       }
     }, debounceMs);
     return () => clearTimeout(timeoutRef.current);

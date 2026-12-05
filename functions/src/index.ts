@@ -9,6 +9,7 @@ initializeApp();
 
 export { syncInboxes } from './inbox-sync';
 export { processCampaigns } from './campaign-queue';
+export { syncBookingStatusToWebsite, syncLeadStatusToWebsite } from './website-sync';
 
 interface AdminResetPasswordData {
   uid: string;

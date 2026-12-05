@@ -87,6 +87,7 @@ async function importApplication(
     sourceWebsite: 'unfoldmaps.com',
     remarks: appData.notes ?? '',
     importedFromWebsite: true,
+    websiteDocRef: { collection: 'website_applications', id: appId },
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
     createdBy: 'website-import',

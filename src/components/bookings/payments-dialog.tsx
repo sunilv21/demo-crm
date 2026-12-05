@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState } from 'react';
 import { doc, serverTimestamp } from 'firebase/firestore';
@@ -282,23 +282,23 @@ function receiptHTML(
   <style>
     *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#111827;margin:0;padding:24px;font-size:12px;}
-    .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1e40af;padding-bottom:12px;}
+    .head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #008f90;padding-bottom:12px;}
     .logo{height:64px;}
     .co{text-align:right;}
-    .co-name{color:#1e3a8a;font-size:18px;font-weight:800;}
+    .co-name{color:#01A5A6;font-size:18px;font-weight:800;}
     .co-line{color:#4b5563;font-size:10.5px;margin-top:2px;}
-    .title{text-align:center;color:#1e40af;font-size:22px;font-weight:800;letter-spacing:1px;margin:18px 0 6px;}
+    .title{text-align:center;color:#008f90;font-size:22px;font-weight:800;letter-spacing:1px;margin:18px 0 6px;}
     .meta{display:flex;justify-content:space-between;margin:10px 0 16px;}
     .meta div{font-size:12px;}
     .meta .k{color:#6b7280;}
     table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px;}
-    th{background:#eff6ff;color:#1e3a8a;text-align:left;padding:8px;border:1px solid #dbeafe;font-weight:700;}
+    th{background:#E8F7F7;color:#01A5A6;text-align:left;padding:8px;border:1px solid #B2E8E8;font-weight:700;}
     td{padding:8px;border:1px solid #e5e7eb;}
     td.r,th.r{text-align:right;}
     .totals{margin-top:16px;margin-left:auto;width:280px;}
     .totals .row{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;}
-    .totals .grand{border-top:2px solid #1e40af;margin-top:4px;padding-top:8px;font-size:16px;font-weight:800;}
-    .green{color:#16a34a;} .red{color:#dc2626;} .blue{color:#1e40af;}
+    .totals .grand{border-top:2px solid #008f90;margin-top:4px;padding-top:8px;font-size:16px;font-weight:800;}
+    .green{color:#16a34a;} .red{color:#dc2626;} .blue{color:#008f90;}
     .foot{margin-top:36px;display:flex;justify-content:space-between;color:#6b7280;font-size:11px;}
     .sign{text-align:center;} .sign .line{border-top:1px solid #9ca3af;width:180px;margin:24px auto 4px;}
   </style></head><body>

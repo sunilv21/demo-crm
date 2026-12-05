@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '20mb',
+    },
+  },
   // firebase-admin/auth pulls in jwks-rsa -> jose, which is ESM-only; letting
   // the bundler (Turbopack in prod builds too, as of Next 16) inline it into
   // the serverless function produces a broken require() of that ESM file at

@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 // Generates a real, directly-downloadable PDF for the "Other Format"
 // itinerary via @react-pdf/renderer — same approach already used for booking
@@ -31,17 +31,17 @@ import {
   type OFTemplate,
 } from '@/app/(app)/itinerary-builder/other-format-types';
 
-const NAVY = '#1B3A63';
-const GOLD = '#C8862A';
-const LIGHTBLUE = '#D6E6F6';
-const PALEBLUE = '#EAF0F8';
+const NAVY = '#01A5A6';
+const GOLD = '#F49E09';
+const LIGHTBLUE = '#BBDEF1';
+const PALEBLUE = '#E8F7F7';
 const CREAM = '#FDF5E0';
 const GREEN = '#2F6B3A';
 const RED = '#A33A2E';
 const TEXT = '#222222';
 const MUTED = '#6B7280';
 const BORDER = '#CBD5E1';
-const LINK = '#4A86C8';
+const LINK = '#01A5A6';
 
 // public/Unfoldmaps-logo.png is converted to standard RGBA PNG — @react-pdf/renderer's PNG
 // decoder renders that corrupted, same issue voucher-pdf.tsx hit. Re-encode
@@ -485,30 +485,51 @@ function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {/* ---------------- Hotel accommodation ---------------- */}
         {options.some((o) => o.hotels.length > 0) && (
-          <View wrap={false} style={{ marginBottom: 16 }}>
+          <View style={{ marginBottom: 16 }}>
             <BrandedHeading text="Hotel Accommodation" icon="hotel" />
+            {(() => {
+              const visibleCount = options.filter((o) => o.hotels.length > 0).length;
+              const photoH = visibleCount === 1 ? 180 : 110;
+              return (
             <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
               {options.map(
                 (opt) =>
                   opt.hotels.length > 0 && (
-                    <View key={opt.id} wrap={false} style={{ flex: 1, marginHorizontal: 4, borderWidth: 0.75, borderColor: '#E7EBF2', borderRadius: 8, overflow: 'hidden' }}>
-                      <PhotoPanel height={110} src={opt.image} />
+                    <View key={opt.id} wrap={visibleCount > 1} style={{ flex: 1, marginHorizontal: 4, borderWidth: 0.75, borderColor: '#E7EBF2', borderRadius: 8, overflow: 'hidden' }}>
+                      <PhotoPanel height={photoH} src={opt.image} />
                       <View style={bStyles.optionBanner}><Text style={bStyles.optionBannerText}>{opt.label.toUpperCase()}</Text></View>
                       <View style={{ padding: 8 }}>
-                        {opt.hotels.map((h) => (
-                          <View key={h.id} style={{ marginBottom: 4 }}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                              <Text style={bStyles.hotelName}>{h.hotel}</Text>
-                              <View style={{ marginLeft: 4 }}><Stars count={h.stars} size={6} color={BRAND_GOLD} /></View>
-                            </View>
-                            <Text style={bStyles.hotelMeta}>{[h.city, h.room, h.nights ? `${h.nights}N` : ''].filter(Boolean).join('  ·  ')}</Text>
+                        {visibleCount === 1 ? (
+                          // Two-column grid for single option
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                            {opt.hotels.map((h) => (
+                              <View key={h.id} style={{ width: '50%', paddingRight: 6, marginBottom: 4 }}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                  <Text style={bStyles.hotelName}>{h.hotel}</Text>
+                                  <View style={{ marginLeft: 4 }}><Stars count={h.stars} size={6} color={BRAND_GOLD} /></View>
+                                </View>
+                                <Text style={bStyles.hotelMeta}>{[h.city, h.room, h.nights ? `${h.nights}N` : ''].filter(Boolean).join('  ·  ')}</Text>
+                              </View>
+                            ))}
                           </View>
-                        ))}
+                        ) : (
+                          opt.hotels.map((h) => (
+                            <View key={h.id} style={{ marginBottom: 4 }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Text style={bStyles.hotelName}>{h.hotel}</Text>
+                                <View style={{ marginLeft: 4 }}><Stars count={h.stars} size={6} color={BRAND_GOLD} /></View>
+                              </View>
+                              <Text style={bStyles.hotelMeta}>{[h.city, h.room, h.nights ? `${h.nights}N` : ''].filter(Boolean).join('  ·  ')}</Text>
+                            </View>
+                          ))
+                        )}
                       </View>
                     </View>
                   )
               )}
             </View>
+              );
+            })()}
           </View>
         )}
 

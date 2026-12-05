@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 // Generates a real, directly-downloadable PDF hotel booking voucher —
 // mirrors the .docx generator (voucher-docx.ts) field-for-field and
@@ -21,9 +21,9 @@ import type { BookingStatus } from '@/lib/types';
 
 // Same palette as docx-helpers.ts — keep in sync if the voucher's visual
 // identity ever changes.
-const NAVY = '#1B3A63';
-const GOLD = '#C8862A';
-const PALEBLUE = '#EAF0F8';
+const NAVY = '#01A5A6';
+const GOLD = '#F49E09';
+const PALEBLUE = '#E8F7F7';
 const GREEN = '#2F6B3A';
 const RED = '#A33A2E';
 const TEXT = '#222222';

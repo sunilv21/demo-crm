@@ -1,4 +1,4 @@
-// "Branded" .docx layout for the Other Format itinerary — a third Word-export
+﻿// "Branded" .docx layout for the Other Format itinerary — a third Word-export
 // variant alongside the classic (itinerary-docx.ts) and modern (itinerary-
 // docx-modern.ts) layouts. Visual direction: A4 portrait, strong navy
 // headings, royal-blue panels, orange accents, white space, thin blue
@@ -31,7 +31,7 @@ import {
 
 // Brand accent orange. Kept local since docx-helpers.ts doesn't export it
 // (only itinerary-docx-branded.ts uses this accent).
-const ORANGE = 'F05000';
+const ORANGE = 'EF8700';
 import {
   formatOfMoney,
   type OFItinerary,

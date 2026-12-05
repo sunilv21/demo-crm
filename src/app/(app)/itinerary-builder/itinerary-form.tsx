@@ -1082,19 +1082,15 @@ function ItineraryStyles() {
   return (
     <style jsx global>{`
       .itin-doc {
-        /* SKY brand palette — matches the visa-checklist PDF identity.
-           "navy" + "gold" CSS vars are kept as semantic aliases so we don't
-           have to rename every downstream reference; their VALUES now point
-           at the brand-blue family. Pure yellow / red are reserved for the
-           tri-colour accent strip and the hotel recommended badge. */
-        --brand-blue: #1976d2;
-        --brand-blue-deep: #0d4a8e;
-        --brand-blue-light: #3ea3f0;
-        --brand-yellow: #f4c20d;
-        --brand-red: #e53935;
+        /* Unfold Maps brand palette */
+        --brand-blue: #01A5A6;
+        --brand-blue-deep: #018a8b;
+        --brand-blue-light: #BBDEF1;
+        --brand-yellow: #EFCA0A;
+        --brand-red: #EF8700;
 
         --navy: var(--brand-blue-deep);
-        --navy-deep: #0a3a73;
+        --navy-deep: #007374;
         --ink: #1a1a1a;
         --ink-soft: #444444;
         --muted: #888888;
@@ -1102,7 +1098,7 @@ function ItineraryStyles() {
         --hairline-soft: #ececec;
         --paper: #ffffff;
         --paper-warm: #faf7f2;
-        --paper-cool: #f4f7fb;
+        --paper-cool: #E8F7F7;
         --gold: var(--brand-blue);
         --gold-soft: var(--brand-blue-light);
         --inc: #2e7d32;

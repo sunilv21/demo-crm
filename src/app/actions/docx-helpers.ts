@@ -1,4 +1,4 @@
-// Shared low-level building blocks for generating .docx documents with the
+﻿// Shared low-level building blocks for generating .docx documents with the
 // `docx` library — the navy/gold visual system, table/paragraph helpers, and
 // the company letterhead banner. Extracted out of itinerary-docx.ts so the
 // voucher generator (voucher-docx.ts — still used for the local "Download
@@ -41,17 +41,17 @@ export type CompanyIdentity = {
 };
 
 // ---------- Palette ----------
-export const NAVY = '1B3A63';
-export const GOLD = 'C8862A';
-export const LIGHTBLUE = 'D6E6F6';
-export const PALEBLUE = 'EAF0F8';
+export const NAVY = '01A5A6';
+export const GOLD = 'F49E09';
+export const LIGHTBLUE = 'BBDEF1';
+export const PALEBLUE = 'E8F7F7';
 export const CREAM = 'FDF5E0';
 export const GREEN = '2F6B3A';
 export const RED = 'A33A2E';
 export const BORDER = 'CBD5E1';
 export const TEXT = '222222';
 export const MUTED = '6B7280';
-export const LINK = '4A86C8';
+export const LINK = '01A5A6';
 
 export const FONT = 'Calibri';
 // Both docx generators use US Letter (12240 twips wide) with 620-twip
