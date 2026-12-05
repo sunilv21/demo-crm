@@ -10,6 +10,28 @@ import * as qrcode from 'qrcode';
 import { adminDb } from './firebase-admin';
 
 const GROUP_POLL_INTERVAL_MS = 10_000;
+
+// Creates the WhatsApp Web chat model for a JID if it doesn't already exist in
+// the in-memory store. Without this, client.sendMessage() throws "Data passed
+// to getter must include an id property" for numbers that have never been
+// messaged in this session — WA Web's internal Store.Chat.get() returns
+// undefined and the model builder crashes. Store.Chat.find() fetches / creates.
+async function prewarmChat(client: Client, jid: string): Promise<void> {
+  try {
+    if (!client.pupPage) return;
+    await client.pupPage.evaluate(async (chatId: string) => {
+      try {
+        const store = (window as any).Store;
+        if (!store?.Chat) return;
+        const wid = store.WidFactory?.createWid?.(chatId);
+        if (!wid) return;
+        if (!store.Chat.get(wid)) {
+          await store.Chat.find(wid).catch(() => {});
+        }
+      } catch { /* best-effort */ }
+    }, jid);
+  } catch { /* best-effort — never block the send */ }
+}
 // How many of a group's most recent messages to look at each poll — cheap
 // (already-synced in-memory data, no network call), generous enough that a
 // short bridge outage or a burst of messages doesn't outrun it.
@@ -86,22 +108,23 @@ async function resolveSendTarget(
   // resolving to a JID at all — re-deriving a phone number from an existing
   // LID JID and looking THAT up as a number fails ("No LID for user"), which
   // is what broke replies before this.
-  let candidateJid: string;
   if (to.includes('@')) {
-    candidateJid = to;
-  } else {
-    const numberId = await client.getNumberId(normalizeDigits(to));
-    if (!numberId) {
-      throw new Error('This phone number is not on WhatsApp.');
-    }
-    candidateJid = numberId._serialized;
+    // Existing JID (reply to known chat) — resolve contact info to upgrade any
+    // @lid JID to a real @c.us one, and get display name. The try-catch inside
+    // resolveContactInfo keeps this safe if the lookup fails.
+    const { contactName, contactPhone, canonicalJid } = await resolveContactInfo(client, to);
+    return { canonicalJid, contactName, contactPhone, isGroup: false };
   }
 
-  // Whichever JID we now have, prefer the contact's real phone-based one if
-  // WhatsApp has it mapped — more reliable to send to than a "@lid" id, and
-  // self-heals old chats that were stored under "@lid" before this.
-  const { contactName, contactPhone, canonicalJid } = await resolveContactInfo(client, candidateJid);
-  return { canonicalJid, contactName, contactPhone, isGroup: false };
+  // Bare phone number (new chat / campaign send) — build the JID directly.
+  // Avoid getNumberId() and getContactById() entirely: both call into
+  // WhatsApp Web's internal JS which throws "Data passed to getter must
+  // include an id property" on some WA Web versions. Constructing @c.us
+  // directly is equivalent and avoids all internal lookups.
+  // Numbers must already be in international format (e.g. 918827608405).
+  const digits = normalizeDigits(to);
+  if (!digits) throw new Error('Invalid phone number: no digits found.');
+  return { canonicalJid: `${digits}@c.us`, contactName: null, contactPhone: digits, isGroup: false };
 }
 
 // Shared by the real-time 'message' event and the group poll fallback below
@@ -390,6 +413,12 @@ class ClientManager {
     }
 
     const { canonicalJid, contactName, contactPhone, isGroup } = await resolveSendTarget(client, to);
+    // Pre-warm the chat in WhatsApp Web's internal store before sending.
+    // Without this, sendMessage crashes with "Data passed to getter must include
+    // an id property" for numbers that have never been messaged before — WA Web's
+    // Store.Chat.get() returns undefined for unknown JIDs and the internal model
+    // builder throws. Store.Chat.find() creates the chat model if absent.
+    await prewarmChat(client, canonicalJid);
     const sent = await client.sendMessage(canonicalJid, body);
     const chatId = sent?.to ?? canonicalJid;
 
@@ -427,10 +456,12 @@ class ClientManager {
     }
 
     const { canonicalJid, contactName, contactPhone, isGroup } = await resolveSendTarget(client, to);
+    await prewarmChat(client, canonicalJid);
     const messageMedia = new MessageMedia(media.mimetype, media.base64, media.filename);
+    const isImage = media.mimetype.startsWith('image/');
     const sent = await client.sendMessage(canonicalJid, messageMedia, {
       caption: media.caption,
-      sendMediaAsDocument: true,
+      sendMediaAsDocument: !isImage,
     });
     const chatId = sent?.to ?? canonicalJid;
 

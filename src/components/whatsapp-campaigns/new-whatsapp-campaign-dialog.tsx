@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2 } from 'lucide-react';
+import { ImagePlus, Loader2, X } from 'lucide-react';
 import { WhatsAppCampaignRecipientPicker, type PickedWhatsAppRecipient } from '@/components/whatsapp-campaigns/whatsapp-campaign-recipient-picker';
 import type { WhatsAppAccount, WhatsAppTemplate } from '@/lib/types';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
@@ -43,6 +43,12 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
   const [accountId, setAccountId] = useState('');
   const [templateId, setTemplateId] = useState('none');
   const [body, setBody] = useState('');
+  const [mediaTab, setMediaTab] = useState<'upload' | 'url'>('upload');
+  const [mediaFile, setMediaFile] = useState<File | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [minDelaySeconds, setMinDelaySeconds] = useState(10);
   const [maxDelaySeconds, setMaxDelaySeconds] = useState(60);
   const [sendMode, setSendMode] = useState<'now' | 'later'>('now');
@@ -78,11 +84,25 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
     setBody(t.body);
   }
 
+  function clearMedia() {
+    setMediaFile(null);
+    if (mediaPreview) URL.revokeObjectURL(mediaPreview);
+    setMediaPreview(null);
+    setMediaUrl('');
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  }
+
+  function handleFilePick(file: File) {
+    setMediaFile(file);
+    setMediaPreview(URL.createObjectURL(file));
+  }
+
   function resetForm() {
     setName('');
     setRecipients([]);
     setTemplateId('none');
     setBody('');
+    clearMedia();
     setMinDelaySeconds(10);
     setMaxDelaySeconds(60);
     setSendMode('now');
@@ -106,6 +126,26 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
 
     setIsSaving(true);
     try {
+      // Upload file if the upload tab is active and a file was picked
+      let resolvedMediaUrl: string | null = null;
+      if (mediaTab === 'url') {
+        resolvedMediaUrl = mediaUrl.trim() || null;
+      } else if (mediaFile && user) {
+        setIsUploading(true);
+        const idToken = await user.getIdToken();
+        const form = new FormData();
+        form.append('image', mediaFile);
+        const uploadRes = await fetch('/api/whatsapp/campaigns/upload-image', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+          body: form,
+        });
+        setIsUploading(false);
+        const uploadData = await uploadRes.json().catch(() => ({}));
+        if (!uploadRes.ok) throw new Error(uploadData?.error || 'Image upload failed.');
+        resolvedMediaUrl = uploadData.url;
+      }
+
       const startMs = sendMode === 'now' ? Date.now() : new Date(scheduledDateTime).getTime();
       let cursor = startMs;
       const scheduled = recipients.map((r, i) => {
@@ -119,6 +159,7 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
       const campaignRef = await addDoc(collection(firestore, 'whatsapp_campaigns'), {
         name: name.trim(),
         body,
+        ...(resolvedMediaUrl ? { mediaUrl: resolvedMediaUrl } : {}),
         accountId,
         minDelaySeconds,
         maxDelaySeconds,
@@ -183,6 +224,7 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
       toast({ variant: 'destructive', title: 'Could not create campaign', description: err?.message || 'Please try again.' });
     } finally {
       setIsSaving(false);
+      setIsUploading(false);
     }
   }
 
@@ -242,6 +284,76 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
               <Label>Message *</Label>
               <Textarea rows={6} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Hi {{customer_name}}, ..." />
               <p className="text-xs text-muted-foreground">Plain text only — use {'{{customer_name}}'} to personalize.</p>
+            </div>
+            <div className="space-y-2">
+              <Label>Image (optional)</Label>
+              {/* Tab toggle */}
+              <div className="flex rounded-md border overflow-hidden w-fit text-sm">
+                <button
+                  type="button"
+                  onClick={() => { setMediaTab('upload'); clearMedia(); }}
+                  className={`px-3 py-1.5 transition-colors ${mediaTab === 'upload' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+                >
+                  Upload File
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setMediaTab('url'); clearMedia(); }}
+                  className={`px-3 py-1.5 transition-colors border-l ${mediaTab === 'url' ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}
+                >
+                  Paste URL
+                </button>
+              </div>
+
+              {mediaTab === 'upload' ? (
+                <div className="space-y-2">
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFilePick(f); }}
+                  />
+                  {mediaPreview ? (
+                    <div className="relative inline-block">
+                      <img src={mediaPreview} alt="Preview" className="h-28 w-auto rounded-lg border object-cover" />
+                      <button
+                        type="button"
+                        onClick={clearMedia}
+                        className="absolute -right-2 -top-2 rounded-full bg-destructive p-0.5 text-destructive-foreground shadow"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <Button type="button" variant="outline" size="sm" onClick={() => imageInputRef.current?.click()}>
+                      <ImagePlus className="mr-2 h-4 w-4" />
+                      Choose Image
+                    </Button>
+                  )}
+                  <p className="text-xs text-muted-foreground">JPG, PNG, GIF or WebP · max 5 MB</p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Input
+                    value={mediaUrl}
+                    onChange={(e) => setMediaUrl(e.target.value)}
+                    placeholder="https://example.com/promo-banner.jpg"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Any public direct image link. Free hosts: <span className="font-medium">imgbb.com</span>, <span className="font-medium">postimages.org</span>.
+                  </p>
+                  {mediaUrl.trim() && (
+                    <img
+                      src={mediaUrl.trim()}
+                      alt="Preview"
+                      className="h-28 w-auto rounded-lg border object-cover"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      onLoad={(e) => { (e.target as HTMLImageElement).style.display = ''; }}
+                    />
+                  )}
+                </div>
+              )}
             </div>
             {body.trim() && (
               <div className="space-y-1.5">
@@ -303,7 +415,7 @@ export function NewWhatsAppCampaignDialog({ open, onOpenChange }: NewWhatsAppCam
           </Button>
           <Button type="button" onClick={() => handleSave('running')} disabled={isSaving}>
             {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Start Campaign
+            {isUploading ? 'Uploading image…' : 'Start Campaign'}
           </Button>
         </DialogFooter>
       </DialogContent>

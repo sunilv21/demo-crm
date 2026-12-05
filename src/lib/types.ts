@@ -863,6 +863,7 @@ export type WhatsAppCampaign = {
   id: string;
   name: string;
   body: string;
+  mediaUrl?: string | null;
   accountId: string;
   minDelaySeconds: number;
   maxDelaySeconds: number;

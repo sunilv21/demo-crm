@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
     'firebase-admin/storage',
     'firebase-admin/messaging',
     '@google-cloud/firestore',
+    '@google-cloud/storage',
     'google-auth-library',
     'google-gax',
     'jwks-rsa',

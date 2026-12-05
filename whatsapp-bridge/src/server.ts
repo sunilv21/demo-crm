@@ -7,6 +7,7 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { clientManager } from './client-manager';
+import { adminDb } from './firebase-admin';
 
 const PORT = Number(process.env.PORT || 8090);
 const BRIDGE_SECRET = process.env.BRIDGE_SECRET;
@@ -85,4 +86,26 @@ app.post('/send-media', async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`whatsapp-bridge listening on :${PORT}`);
+  // Auto-reconnect all accounts that were connected before this restart.
+  // LocalAuth persists the WhatsApp session on disk so no QR scan is needed.
+  autoReconnect();
 });
+
+async function autoReconnect() {
+  try {
+    const snap = await adminDb()
+      .collection('whatsapp_accounts')
+      .where('provider', '==', 'whatsapp_web')
+      .where('status', 'in', ['connected', 'pending_qr'])
+      .get();
+    if (snap.empty) return;
+    console.log(`[auto-reconnect] restoring ${snap.size} account(s)…`);
+    for (const doc of snap.docs) {
+      clientManager.connect(doc.id).catch((err) => {
+        console.error(`[auto-reconnect] account ${doc.id} failed:`, err?.message);
+      });
+    }
+  } catch (err: any) {
+    console.error('[auto-reconnect] could not read accounts:', err?.message);
+  }
+}

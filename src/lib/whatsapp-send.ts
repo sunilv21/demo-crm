@@ -28,6 +28,15 @@ export type OutboundMedia = { url: string; filename: string };
 // pipelines as 1:1 chat) back onto the specific recipient it went to.
 export type CampaignMeta = { campaignId: string; campaignRecipientId: string };
 
+function isImageUrl(url: string): boolean {
+  try {
+    const path = new URL(url).pathname.toLowerCase();
+    return /\.(jpe?g|png|gif|webp|bmp)(\?|$)/.test(path);
+  } catch {
+    return false;
+  }
+}
+
 async function recordOutboundMessage(params: {
   accountId: string;
   chatId: string;
@@ -145,12 +154,19 @@ export async function sendViaMeta(
     },
     body: JSON.stringify(
       media
-        ? {
-            messaging_product: 'whatsapp',
-            to: digits,
-            type: 'document',
-            document: { link: media.url, filename: media.filename, ...(body ? { caption: body } : {}) },
-          }
+        ? isImageUrl(media.url)
+          ? {
+              messaging_product: 'whatsapp',
+              to: digits,
+              type: 'image',
+              image: { link: media.url, ...(body ? { caption: body } : {}) },
+            }
+          : {
+              messaging_product: 'whatsapp',
+              to: digits,
+              type: 'document',
+              document: { link: media.url, filename: media.filename, ...(body ? { caption: body } : {}) },
+            }
         : {
             messaging_product: 'whatsapp',
             to: digits,

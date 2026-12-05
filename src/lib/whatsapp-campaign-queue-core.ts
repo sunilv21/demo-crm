@@ -9,12 +9,23 @@
 
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminDb } from '@/lib/firebase-admin';
-import { sendViaTwilio, sendViaMeta } from '@/lib/whatsapp-send';
-import { bridgeSendMessage } from '@/lib/whatsapp-bridge-client';
+import { sendViaTwilio, sendViaMeta, type OutboundMedia } from '@/lib/whatsapp-send';
+import { bridgeSendMessage, bridgeSendMediaMessage } from '@/lib/whatsapp-bridge-client';
 import { renderWhatsAppTemplate } from '@/lib/whatsapp-template';
 import type { WhatsAppAccount, WhatsAppCampaign, WhatsAppCampaignRecipient } from '@/lib/types';
 
 const RETRY_BACKOFF_MINUTES = [2, 5, 10]; // indexed by (attempts - 1)
+
+function mediaFilenameFromUrl(url: string): string {
+  try {
+    const pathname = new URL(url).pathname;
+    const decoded = decodeURIComponent(pathname.split('/').pop() || 'image.jpg');
+    // Strip Firebase Storage path prefix (e.g. "whatsapp-campaign-images%2F...")
+    return decoded.split('/').pop() || 'image.jpg';
+  } catch {
+    return 'image.jpg';
+  }
+}
 const MAX_ATTEMPTS = 3;
 
 export interface ProcessBatchResult {
@@ -60,12 +71,32 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
 
     const body = renderWhatsAppTemplate(campaign.body, recipient.name);
     const campaignMeta = { campaignId, campaignRecipientId: recipient.id };
+    const mediaUrl = campaign.mediaUrl || null;
 
     try {
       if (account.provider === 'twilio') {
-        await sendViaTwilio(account, recipient.phone, body, undefined, undefined, campaignMeta);
+        const media: OutboundMedia | undefined = mediaUrl
+          ? { url: mediaUrl, filename: mediaFilenameFromUrl(mediaUrl) }
+          : undefined;
+        await sendViaTwilio(account, recipient.phone, body, undefined, media, campaignMeta);
       } else if (account.provider === 'meta_cloud') {
-        await sendViaMeta(account, recipient.phone, body, undefined, campaignMeta);
+        const media: OutboundMedia | undefined = mediaUrl
+          ? { url: mediaUrl, filename: mediaFilenameFromUrl(mediaUrl) }
+          : undefined;
+        await sendViaMeta(account, recipient.phone, body, media, campaignMeta);
+      } else if (mediaUrl) {
+        // whatsapp_web bridge — fetch image bytes and send inline as base64
+        const imgRes = await fetch(mediaUrl);
+        const imgBuf = await imgRes.arrayBuffer();
+        const mimetype = imgRes.headers.get('content-type') || 'image/jpeg';
+        const base64 = Buffer.from(imgBuf).toString('base64');
+        await bridgeSendMediaMessage(account.id, recipient.phone, {
+          base64,
+          mimetype,
+          filename: mediaFilenameFromUrl(mediaUrl),
+          caption: body,
+          mediaUrl,
+        }, campaignMeta);
       } else {
         await bridgeSendMessage(account.id, recipient.phone, body, campaignMeta);
       }
