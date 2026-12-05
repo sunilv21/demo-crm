@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { websiteDb } from '@/lib/firebase-admin';
+import { getWebsiteDb } from '@/lib/website-firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,9 +24,9 @@ function sortByCreatedAt<T extends { createdAt: string | null }>(arr: T[]): T[] 
 }
 
 export async function GET() {
-  let db: ReturnType<typeof websiteDb>;
+  let db: ReturnType<typeof getWebsiteDb>;
   try {
-    db = websiteDb();
+    db = getWebsiteDb();
   } catch (initErr: any) {
     console.error('[website-applications GET] websiteDb init error:', initErr?.message);
     return NextResponse.json(

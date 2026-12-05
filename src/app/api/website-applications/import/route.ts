@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { adminDb, websiteDb } from '@/lib/firebase-admin';
+import { adminDb } from '@/lib/firebase-admin';
+import { getWebsiteDb } from '@/lib/website-firebase-admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,7 +24,7 @@ async function importApplication(
   appData: Record<string, any>,
   appId: string,
   crmDb: ReturnType<typeof adminDb>,
-  siteDb: ReturnType<typeof websiteDb>,
+  siteDb: ReturnType<typeof getWebsiteDb>,
 ): Promise<{ status: 'imported' | 'already_imported'; clientId?: string; bookingId?: string }> {
   if (appData.crmBookingId) {
     return { status: 'already_imported', clientId: appData.crmClientId, bookingId: appData.crmBookingId };
@@ -182,7 +183,7 @@ async function importConsultation(
   docId: string,
   collectionName: string,
   crmDb: ReturnType<typeof adminDb>,
-  siteDb: ReturnType<typeof websiteDb>,
+  siteDb: ReturnType<typeof getWebsiteDb>,
 ): Promise<{ status: 'imported' | 'already_imported'; leadId?: string }> {
   if (data.crmLeadId) return { status: 'already_imported', leadId: data.crmLeadId };
 
@@ -241,7 +242,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: parsed.error.errors[0]?.message }, { status: 400 });
   }
 
-  const siteDb = websiteDb();
+  const siteDb = getWebsiteDb();
   if (!siteDb) {
     return NextResponse.json(
       { ok: false, error: 'Website Firebase not configured. Add WEBSITE_FIREBASE_SERVICE_ACCOUNT to your .env file.' },
