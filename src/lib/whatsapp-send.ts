@@ -93,23 +93,31 @@ export async function sendViaTwilio(
 
   const digits = normalizeDigits(to);
   const basicAuth = Buffer.from(`${account.twilioAccountSid}:${authToken}`).toString('base64');
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${account.twilioAccountSid}/Messages.json`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${basicAuth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({
-        To: `whatsapp:+${digits}`,
-        From: account.twilioWhatsAppFrom,
-        ...(body ? { Body: body } : {}),
-        ...(media ? { MediaUrl: media.url } : {}),
-        ...(statusCallbackUrl ? { StatusCallback: statusCallbackUrl } : {}),
-      }),
-    }
-  );
+  const twilioCtrl = new AbortController();
+  const twilioTimer = setTimeout(() => twilioCtrl.abort(), 30_000);
+  let res: Response;
+  try {
+    res = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${account.twilioAccountSid}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          To: `whatsapp:+${digits}`,
+          From: account.twilioWhatsAppFrom,
+          ...(body ? { Body: body } : {}),
+          ...(media ? { MediaUrl: media.url } : {}),
+          ...(statusCallbackUrl ? { StatusCallback: statusCallbackUrl } : {}),
+        }),
+        signal: twilioCtrl.signal,
+      }
+    );
+  } finally {
+    clearTimeout(twilioTimer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data?.message || `Twilio send failed (${res.status}).`);
@@ -146,13 +154,17 @@ export async function sendViaMeta(
   });
 
   const digits = normalizeDigits(to);
-  const res = await fetch(`https://graph.facebook.com/v21.0/${account.metaPhoneNumberId}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(
+  const metaCtrl = new AbortController();
+  const metaTimer = setTimeout(() => metaCtrl.abort(), 30_000);
+  let res: Response;
+  try {
+    res = await fetch(`https://graph.facebook.com/v21.0/${account.metaPhoneNumberId}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(
       media
         ? isImageUrl(media.url)
           ? {
@@ -174,7 +186,11 @@ export async function sendViaMeta(
             text: { body },
           }
     ),
-  });
+      signal: metaCtrl.signal,
+    });
+  } finally {
+    clearTimeout(metaTimer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data?.error?.message || `Meta send failed (${res.status}).`);

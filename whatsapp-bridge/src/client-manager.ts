@@ -36,6 +36,7 @@ async function prewarmChat(client: Client, jid: string): Promise<void> {
 // (already-synced in-memory data, no network call), generous enough that a
 // short bridge outage or a burst of messages doesn't outrun it.
 const GROUP_POLL_RECENT_COUNT = 10;
+const SEEN_IDS_MAX = 10_000;
 
 function normalizeDigits(phone: string): string {
   return phone.replace(/[^\d]/g, '');
@@ -237,7 +238,10 @@ class ClientManager {
           const msgId = msg.id?._serialized;
           const seen = this.seenGroupMessageIds.get(accountId) ?? new Set<string>();
           this.seenGroupMessageIds.set(accountId, seen);
-          if (msgId) seen.add(msgId);
+          if (msgId) {
+            if (seen.size >= SEEN_IDS_MAX) seen.clear();
+            seen.add(msgId);
+          }
           await recordInboundGroupMessage(client, accountId, {
             from: msg.from,
             to: msg.to ?? null,
@@ -312,7 +316,12 @@ class ClientManager {
       }
     });
 
-    await client.initialize();
+    await Promise.race([
+      client.initialize(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('client.initialize() timed out after 2 minutes.')), 120_000)
+      ),
+    ]);
   }
 
   // Fallback for group messages the real-time 'message' event misses —
@@ -376,6 +385,7 @@ class ClientManager {
 
     for (const m of recent) {
       if (!m.id || m.fromMe || seen.has(m.id)) continue;
+      if (seen.size >= SEEN_IDS_MAX) seen.clear();
       seen.add(m.id);
       if (isFirstPoll) continue;
       try {

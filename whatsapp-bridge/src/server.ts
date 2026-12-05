@@ -100,8 +100,10 @@ async function autoReconnect() {
       .get();
     if (snap.empty) return;
     console.log(`[auto-reconnect] restoring ${snap.size} account(s)…`);
+    // Connect one at a time — each launch spins up a Puppeteer browser;
+    // firing them all in parallel causes a RAM spike that can OOM the bridge.
     for (const doc of snap.docs) {
-      clientManager.connect(doc.id).catch((err) => {
+      await clientManager.connect(doc.id).catch((err) => {
         console.error(`[auto-reconnect] account ${doc.id} failed:`, err?.message);
       });
     }

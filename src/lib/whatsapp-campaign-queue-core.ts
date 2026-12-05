@@ -47,6 +47,25 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
   const account = { id: accountSnap.id, ...accountSnap.data() } as WhatsAppAccount;
   if (account.status !== 'connected') return { processed: 0, sent: 0, failed: 0 };
 
+  // Recover recipients stuck in `processing` from a prior crashed run.
+  // Any doc that has been processing for >2 min was abandoned mid-send and
+  // must be retried, otherwise it stays stuck forever (the batch query below
+  // only picks up pending|retrying).
+  const staleMs = Date.now() - 2 * 60 * 1000;
+  const staleSnap = await db
+    .collection('whatsapp_campaign_recipients')
+    .where('campaignId', '==', campaignId)
+    .where('status', '==', 'processing')
+    .where('updatedAt', '<=', Timestamp.fromMillis(staleMs))
+    .get();
+  if (!staleSnap.empty) {
+    const staleBatch = db.batch();
+    staleSnap.docs.forEach((d) =>
+      staleBatch.update(d.ref, { status: 'retrying', updatedAt: FieldValue.serverTimestamp() })
+    );
+    await staleBatch.commit();
+  }
+
   const dueSnap = await db
     .collection('whatsapp_campaign_recipients')
     .where('campaignId', '==', campaignId)
@@ -67,7 +86,7 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
 
   for (const recipient of due) {
     const recipientRef = db.doc(`whatsapp_campaign_recipients/${recipient.id}`);
-    await recipientRef.update({ status: 'processing' });
+    await recipientRef.update({ status: 'processing', updatedAt: FieldValue.serverTimestamp() });
 
     const body = renderWhatsAppTemplate(campaign.body, recipient.name);
     const campaignMeta = { campaignId, campaignRecipientId: recipient.id };
@@ -86,8 +105,23 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
         await sendViaMeta(account, recipient.phone, body, media, campaignMeta);
       } else if (mediaUrl) {
         // whatsapp_web bridge — fetch image bytes and send inline as base64
-        const imgRes = await fetch(mediaUrl);
+        const ctrl = new AbortController();
+        const fetchTimer = setTimeout(() => ctrl.abort(), 15_000);
+        let imgRes: Response;
+        try {
+          imgRes = await fetch(mediaUrl, { signal: ctrl.signal });
+        } finally {
+          clearTimeout(fetchTimer);
+        }
+        if (!imgRes.ok) throw new Error(`Failed to fetch campaign image (${imgRes.status}).`);
+        const contentLength = imgRes.headers.get('content-length');
+        if (contentLength && parseInt(contentLength, 10) > 5 * 1024 * 1024) {
+          throw new Error('Campaign image is too large to send via bridge (max 5 MB).');
+        }
         const imgBuf = await imgRes.arrayBuffer();
+        if (imgBuf.byteLength > 5 * 1024 * 1024) {
+          throw new Error('Campaign image is too large to send via bridge (max 5 MB).');
+        }
         const mimetype = imgRes.headers.get('content-type') || 'image/jpeg';
         const base64 = Buffer.from(imgBuf).toString('base64');
         await bridgeSendMediaMessage(account.id, recipient.phone, {
@@ -104,6 +138,7 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
         status: 'sent',
         sentAt: FieldValue.serverTimestamp(),
         sentBody: body,
+        updatedAt: FieldValue.serverTimestamp(),
       });
       sentDelta += 1;
     } catch (err: any) {
@@ -116,9 +151,10 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
           attempts,
           lastError: message,
           scheduledSendAt: Timestamp.fromMillis(Date.now() + backoffMin * 60_000),
+          updatedAt: FieldValue.serverTimestamp(),
         });
       } else {
-        await recipientRef.update({ status: 'failed', attempts, lastError: message });
+        await recipientRef.update({ status: 'failed', attempts, lastError: message, updatedAt: FieldValue.serverTimestamp() });
         failedDelta += 1;
       }
     }
