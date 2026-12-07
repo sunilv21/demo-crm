@@ -38,8 +38,7 @@ const nextConfig: NextConfig = {
   // silently left out of the deployed function in prod, works fine locally
   // where the whole repo is on disk. This forces it to be included in every server bundle.
   outputFileTracingIncludes: {
-    '/**': ['./public/Unfoldmaps-logo.png'],
-    '/**/invoices': ['./public/fonts/NotoSans-*.ttf'],
+    '/**': ['./public/Unfoldmaps-logo.png', './public/fonts/NotoSans-*.ttf'],
   },
   // Pin the workspace root explicitly. Without this, Turbopack scans upward
   // for lockfiles and can pick the wrong one if an unrelated package-lock.json

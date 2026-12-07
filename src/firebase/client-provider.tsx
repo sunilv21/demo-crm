@@ -19,7 +19,8 @@ function isPublicRoute(pathname: string | null): boolean {
     pathname === '/lead' ||
     pathname.startsWith('/lead/') ||
     pathname === '/intake' ||
-    pathname.startsWith('/intake/')
+    pathname.startsWith('/intake/') ||
+    pathname.startsWith('/invoice/')
   );
 }
 
