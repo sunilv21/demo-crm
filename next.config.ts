@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
     'jose',
     // Keep the PDF renderer's font parser on Node's native module loader.
     '@react-pdf/renderer',
+    // qrcode does a runtime canvas probe; bundling it breaks that check on Lambda.
+    'qrcode',
   ],
   // The voucher .docx generator (src/app/actions/docx-helpers.ts) reads
   // public/Unfoldmaps-logo.png off disk at runtime via fs.readFileSync rather than
