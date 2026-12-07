@@ -71,7 +71,7 @@ export function InvoiceDetailDialog({ invoice, open, onOpenChange, onMutated }: 
   const handleDownloadPdf = async () => {
     setDownloading(true);
     try {
-      const res = await downloadInvoicePdfAction(invoice.id);
+      const res = await downloadInvoicePdfAction(invoice);
       if (res.success && res.base64) {
         const link = document.createElement('a');
         link.href = `data:application/pdf;base64,${res.base64}`;

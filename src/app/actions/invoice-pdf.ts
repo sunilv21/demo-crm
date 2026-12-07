@@ -19,18 +19,18 @@ const WHITE = '#FFFFFF';
 // Register NotoSans at module load — supports the rupee glyph (U+20B9), Helvetica does not
 let fontsRegistered = false;
 try {
-  // Pass font bytes to the renderer because its path loader fails in the Next.js bundle.
-  const fontDir = path.join(process.cwd(), 'public', 'fonts');
-  const regular = fs.readFileSync(path.join(fontDir, 'NotoSans-Regular.ttf'));
-  const bold = fs.readFileSync(path.join(fontDir, 'NotoSans-Bold.ttf'));
-  Font.register({
-    family: 'NotoSans',
-    fonts: [
-      { src: `data:font/ttf;base64,${regular.toString('base64')}`, fontWeight: 400 },
-      { src: `data:font/ttf;base64,${bold.toString('base64')}`, fontWeight: 700 },
-    ],
-  });
-  fontsRegistered = true;
+  const regularPath = path.join(process.cwd(), 'public', 'fonts', 'NotoSans-Regular.ttf');
+  const boldPath    = path.join(process.cwd(), 'public', 'fonts', 'NotoSans-Bold.ttf');
+  if (fs.existsSync(regularPath) && fs.existsSync(boldPath)) {
+    Font.register({
+      family: 'NotoSans',
+      fonts: [
+        { src: regularPath, fontWeight: 400 },
+        { src: boldPath,    fontWeight: 700 },
+      ],
+    });
+    fontsRegistered = true;
+  }
 } catch { /* fall back to Helvetica */ }
 
 // Font helpers — resolved once at module load after registration attempt

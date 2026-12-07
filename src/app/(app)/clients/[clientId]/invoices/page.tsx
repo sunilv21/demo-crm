@@ -69,7 +69,7 @@ export default function ClientInvoicesPage() {
     e.stopPropagation();
     setDownloadingId(inv.id);
     try {
-      const res = await downloadInvoicePdfAction(inv.id);
+      const res = await downloadInvoicePdfAction(inv);
       if (res.success && res.base64) {
         const link = document.createElement('a');
         link.href = `data:application/pdf;base64,${res.base64}`;

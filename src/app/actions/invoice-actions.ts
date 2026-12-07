@@ -87,11 +87,8 @@ export async function addInvoicePaymentAction(
   }
 }
 
-export async function downloadInvoicePdfAction(invoiceId: string): Promise<{ success: boolean; base64?: string; filename?: string; error?: string }> {
+export async function downloadInvoicePdfAction(invoice: Invoice): Promise<{ success: boolean; base64?: string; filename?: string; error?: string }> {
   try {
-    const snap = await adminDb().doc(`invoices/${invoiceId}`).get();
-    if (!snap.exists) return { success: false, error: 'Invoice not found' };
-    const invoice = { id: snap.id, ...snap.data() } as Invoice;
     const { base64, filename } = await generateInvoicePdf(invoice);
     return { success: true, base64, filename };
   } catch (err: any) {
