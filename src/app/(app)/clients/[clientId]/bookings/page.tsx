@@ -54,6 +54,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { BookingForm } from '@/components/forms/booking-form';
 import { useAppUser, useCollection, useDoc, useFirestore, useMemoFirebase, addDocumentNonBlocking, useUser } from '@/firebase';
 import { collection, doc, query, where, serverTimestamp, getDoc } from 'firebase/firestore';
+import { logAuditClient, computeDiff } from '@/lib/audit-log-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useParams } from 'next/navigation';
 import { clientIdFromSlug, formatINR, cn } from '@/lib/utils';
@@ -143,7 +144,18 @@ export default function ClientBookingsPage() {
 
   const handleAddBooking = (newBookingData: Omit<Booking, 'id'>) => {
     if (!firestore) return;
-    addDocumentNonBlocking(collection(firestore, 'bookings'), { ...newBookingData });
+    const newDocRef = doc(collection(firestore, 'bookings'));
+    setDocumentNonBlocking(newDocRef, { ...newBookingData });
+    logAuditClient(firestore, {
+      action: 'booking.created',
+      targetType: 'booking',
+      targetId: newDocRef.id,
+      targetLabel: `${newBookingData.bookingType} – ${newBookingData.clientName}`,
+      actorId: user?.uid ?? '',
+      actorName: user?.displayName || 'Unknown',
+      clientId: newBookingData.clientId,
+      metadata: { bookingType: newBookingData.bookingType, total: newBookingData.total },
+    });
     setIsFormOpen(false);
     toast({ title: 'Booking Created', description: `New booking for ${client?.name} created.` });
   };
@@ -152,6 +164,20 @@ export default function ClientBookingsPage() {
     if (!firestore || !editingBooking) return;
     const bookingRef = doc(firestore, 'bookings', editingBooking.id);
     setDocumentNonBlocking(bookingRef, updatedData, { merge: true });
+    const BOOKING_FIELDS = ['bookingType','clientName','status','startDate','endDate','total','cost','supplier','destination','notes','agentId'];
+    const changes = computeDiff(editingBooking as any, updatedData as any, BOOKING_FIELDS);
+    if (Object.keys(changes).length > 0) {
+      logAuditClient(firestore, {
+        action: 'booking.updated',
+        targetType: 'booking',
+        targetId: editingBooking.id,
+        targetLabel: `${editingBooking.bookingType} – ${editingBooking.clientName}`,
+        actorId: user?.uid ?? '',
+        actorName: user?.displayName || 'Unknown',
+        clientId: editingBooking.clientId,
+        metadata: { changes },
+      });
+    }
     setEditingBooking(null);
     toast({ title: "Booking Updated", description: "The booking has been successfully updated." });
   };

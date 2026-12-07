@@ -13,7 +13,7 @@
 import { Document, Page, View, Text, Image, StyleSheet, renderToBuffer } from '@react-pdf/renderer';
 import fs from 'fs';
 import path from 'path';
-import { COMPANY } from '@/lib/company';
+import { getDefaultCompanyProfile, type CompanyIdentityResolved } from '@/lib/company-profile-server';
 import { voucherFilename } from '@/lib/print';
 import { linesToBullets } from '@/lib/voucher-bullets';
 import type { VoucherInput } from '@/lib/voucher-types';
@@ -173,7 +173,7 @@ function Bullets({ items }: { items: string[] }) {
 // widest, Room Type next, the rest compact).
 const GUEST_FLEX = [0.16, 0.35, 0.12, 0.17, 0.08, 0.12];
 
-function VoucherDocument({ data, logo }: { data: VoucherInput; logo: Buffer }) {
+function VoucherDocument({ data, logo, company }: { data: VoucherInput; logo: Buffer; company: CompanyIdentityResolved }) {
   const s = STATUS_STYLE[data.status] || STATUS_STYLE.confirmed;
   const statusLabel = s.label.replace('BOOKING ', '');
   const d = data.bookingDetails || {};
@@ -208,9 +208,9 @@ function VoucherDocument({ data, logo }: { data: VoucherInput; logo: Buffer }) {
           <Image src={{ data: logo, format: 'png' }} style={styles.logo} />
           <View style={styles.divider} />
           <View style={styles.lhText}>
-            <Text style={styles.coName}>{COMPANY.name}</Text>
-            <Text style={styles.coAddress}>{COMPANY.address}</Text>
-            <Text style={styles.coContact}>{COMPANY.email}  |  {COMPANY.phones.join('  |  ')}</Text>
+            <Text style={styles.coName}>{company.name}</Text>
+            <Text style={styles.coAddress}>{company.address}</Text>
+            <Text style={styles.coContact}>{company.email}  |  {company.phones.join('  |  ')}</Text>
           </View>
         </View>
         <View style={styles.goldRule} />
@@ -290,7 +290,7 @@ function VoucherDocument({ data, logo }: { data: VoucherInput; logo: Buffer }) {
         )}
 
         <Text style={styles.footer} fixed>
-          {COMPANY.email}  |  {COMPANY.phones.join('  |  ')}
+          {company.email}  |  {company.phones.join('  |  ')}
         </Text>
       </Page>
     </Document>
@@ -304,8 +304,8 @@ export async function generateBookingVoucherPdf(
     return { error: 'Vouchers are currently available for hotel bookings only.' };
   }
   try {
-    const logo = await loadLogo();
-    const buf = await renderToBuffer(<VoucherDocument data={data} logo={logo} />);
+    const [logo, company] = await Promise.all([loadLogo(), getDefaultCompanyProfile()]);
+    const buf = await renderToBuffer(<VoucherDocument data={data} logo={logo} company={company} />);
     const hotelName = str(data.bookingDetails?.hotelName) || data.supplierName;
     const filename = voucherFilename(hotelName, data.clientName, 'pdf');
     return { base64: Buffer.from(buf).toString('base64'), filename };

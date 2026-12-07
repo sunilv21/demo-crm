@@ -54,6 +54,10 @@ export const MUTED = '6B7280';
 export const LINK = '01A5A6';
 
 export const FONT = 'Calibri';
+
+export type DocxPalette = { primary: string; accent: string; dark?: string };
+/** Strip # and return a 6-char hex string safe for docx color fields. */
+export function toDocxHex(c: string) { return c.replace('#', ''); }
 // Both docx generators use US Letter (12240 twips wide) with 620-twip
 // margins each side: 12240 - 620 - 620 = 11000. This must match the actual
 // page/margin setup in itinerary-docx.ts and voucher-docx.ts's Document()
@@ -120,11 +124,12 @@ export function p(
   return new Paragraph({ alignment: opts.align, spacing: opts.spacing ?? { after: 0 }, children: runs(parts2, baseSize) });
 }
 
-export function sectionHeading(text: string) {
+export function sectionHeading(text: string, palette?: DocxPalette) {
+  const c = palette?.primary || NAVY;
   return new Paragraph({
     spacing: { before: 300, after: 140 },
-    border: { bottom: { style: BorderStyle.SINGLE, size: 10, color: LINK, space: 4 } },
-    children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 26, color: NAVY, font: FONT })],
+    border: { bottom: { style: BorderStyle.SINGLE, size: 10, color: c, space: 4 } },
+    children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 26, color: c, font: FONT })],
   });
 }
 
@@ -180,7 +185,8 @@ export function buildFooter(company: CompanyIdentity) {
 // A compact running header (company name left, arbitrary right-aligned
 // context text) — optional; single-page documents like vouchers usually
 // don't need one, since the letterhead below already establishes identity.
-export function buildRunningHeader(company: CompanyIdentity, rightText?: string) {
+export function buildRunningHeader(company: CompanyIdentity, rightText?: string, palette?: DocxPalette) {
+  const c = palette?.primary || NAVY;
   return new Header({
     children: [
       fixedTable({
@@ -189,7 +195,7 @@ export function buildRunningHeader(company: CompanyIdentity, rightText?: string)
         rows: [
           new TableRow({
             children: [
-              cell([p([{ text: company.name, bold: true, color: NAVY, size: 18 }], { spacing: { after: 0 } })], {
+              cell([p([{ text: company.name, bold: true, color: c, size: 18 }], { spacing: { after: 0 } })], {
                 width: 4675,
                 borders: noBorders(),
                 margins: { top: 0, bottom: 60, left: 0, right: 0 },
@@ -222,7 +228,9 @@ function loadLogo(): Buffer {
   return cachedLogo;
 }
 
-export function buildLetterhead(company: CompanyIdentity): (Paragraph | Table)[] {
+export function buildLetterhead(company: CompanyIdentity, palette?: DocxPalette): (Paragraph | Table)[] {
+  const pc = palette?.primary || NAVY;
+  const ac = palette?.accent || GOLD;
   const logoCell = cell(
     [
       new Paragraph({
@@ -235,13 +243,13 @@ export function buildLetterhead(company: CompanyIdentity): (Paragraph | Table)[]
 
   const dividerCell = cell([new Paragraph({ children: [] })], {
     width: 50,
-    shade: NAVY,
+    shade: pc,
     borders: noBorders(),
     valign: VerticalAlignTable.CENTER,
     margins: { top: 0, bottom: 0, left: 0, right: 0 },
   });
 
-  const contactRuns: TextRun[] = [new TextRun({ text: company.email, bold: true, underline: {}, color: LINK, size: 18, font: FONT })];
+  const contactRuns: TextRun[] = [new TextRun({ text: company.email, bold: true, underline: {}, color: pc, size: 18, font: FONT })];
   company.phones.forEach((ph) => {
     contactRuns.push(new TextRun({ text: '  |  ', color: TEXT, size: 18, font: FONT }));
     contactRuns.push(new TextRun({ text: ph, bold: true, size: 18, font: FONT }));
@@ -251,7 +259,7 @@ export function buildLetterhead(company: CompanyIdentity): (Paragraph | Table)[]
     [
       new Paragraph({
         spacing: { after: 40 },
-        children: [new TextRun({ text: company.name, bold: true, size: 44, color: NAVY, font: 'Georgia' })],
+        children: [new TextRun({ text: company.name, bold: true, size: 44, color: pc, font: 'Georgia' })],
       }),
       new Paragraph({
         spacing: { after: 40 },
@@ -268,7 +276,7 @@ export function buildLetterhead(company: CompanyIdentity): (Paragraph | Table)[]
       borders: noBorders(),
       rows: [new TableRow({ children: [logoCell, dividerCell, textCell] })],
     }),
-    // Gold rule separating the letterhead from the rest of the document.
-    new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: GOLD, space: 8 } }, spacing: { after: 120 } }),
+    // Accent rule separating the letterhead from the rest of the document.
+    new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: ac, space: 8 } }, spacing: { after: 120 } }),
   ];
 }

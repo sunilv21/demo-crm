@@ -71,3 +71,13 @@ export function sendWhatsAppVoucher(
     body: input,
   });
 }
+
+export function sendWhatsAppInvoice(
+  authUser: FirebaseUser,
+  input: { accountId: string; to: string; invoiceId: string; caption?: string }
+) {
+  return callApi<{ success: true }>(authUser, '/api/whatsapp/send-invoice', {
+    method: 'POST',
+    body: input,
+  });
+}

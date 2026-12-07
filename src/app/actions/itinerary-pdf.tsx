@@ -20,8 +20,8 @@ import { Document, Page, View, Text, Image, Svg, Path, Circle, Rect, Line, Defs,
 import fs from 'fs';
 import path from 'path';
 import { safeFilename } from '@/lib/print';
+import { getDefaultCompanyProfile, type CompanyIdentityResolved } from '@/lib/company-profile-server';
 import {
-  AGENCY,
   formatOfMoney,
   type OFItinerary,
   type OFMeta,
@@ -42,6 +42,11 @@ const TEXT = '#222222';
 const MUTED = '#6B7280';
 const BORDER = '#CBD5E1';
 const LINK = '#01A5A6';
+
+type PdfPalette = { primary: string; accent: string; dark: string };
+function getThemePalette(theme?: { primary?: string; accent?: string; dark?: string } | null): PdfPalette {
+  return { primary: theme?.primary || NAVY, accent: theme?.accent || GOLD, dark: theme?.dark || '#13305C' };
+}
 
 // public/Unfoldmaps-logo.png is converted to standard RGBA PNG — @react-pdf/renderer's PNG
 // decoder renders that corrupted, same issue voucher-pdf.tsx hit. Re-encode
@@ -141,6 +146,11 @@ const ICON_SHAPES = {
   stickyNote: [
     { t: 'path', d: 'M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z' },
     { t: 'path', d: 'M15 3v5a1 1 0 0 0 1 1h5' },
+  ] as IconShape[],
+  percent: [
+    { t: 'path', d: 'M19 5 5 19' },
+    { t: 'circle', cx: 6.5, cy: 6.5, r: 2.5 },
+    { t: 'circle', cx: 17.5, cy: 17.5, r: 2.5 },
   ] as IconShape[],
   check: [{ t: 'path', d: 'M20 6 9 17l-5-5' }] as IconShape[],
   x: [{ t: 'path', d: 'M18 6 6 18' }, { t: 'path', d: 'm6 6 12 12' }] as IconShape[],
@@ -242,7 +252,8 @@ function Stars({ count, size = 7, color = GOLD }: { count: number; size?: number
 // redundant there; it only earns its place once the big letterhead is gone
 // on page 2+.
 // ============================================================================
-function RunningHeader({ meta }: { meta: OFMeta }) {
+function RunningHeader({ meta, company, palette }: { meta: OFMeta; company: CompanyIdentityResolved; palette?: PdfPalette }) {
+  const primary = palette?.primary ?? NAVY;
   const subline = [meta.country, meta.guestName, meta.dateRangeShort, meta.duration].filter(Boolean).join('  |  ');
   return (
     <View
@@ -251,7 +262,7 @@ function RunningHeader({ meta }: { meta: OFMeta }) {
       render={({ pageNumber }) =>
         pageNumber === 1 ? null : (
           <View style={styles.runningHeader}>
-            <Text style={styles.runningHeaderName}>{AGENCY.name}</Text>
+            <Text style={[styles.runningHeaderName, { color: primary }]}>{company.name}</Text>
             <Text style={styles.runningHeaderSub}>{subline}</Text>
           </View>
         )
@@ -260,37 +271,39 @@ function RunningHeader({ meta }: { meta: OFMeta }) {
   );
 }
 
-function RunningFooter() {
+function RunningFooter({ company }: { company: CompanyIdentityResolved }) {
   return (
     <Text
       style={styles.runningFooter}
       fixed
-      render={({ pageNumber, totalPages }) => `${AGENCY.email}   |   ${AGENCY.phones.join('   |   ')}        Page ${pageNumber} of ${totalPages}`}
+      render={({ pageNumber, totalPages }) => `${company.email}   |   ${company.phones.join('   |   ')}        Page ${pageNumber} of ${totalPages}`}
     />
   );
 }
 
-function Letterhead({ logo }: { logo: Buffer }) {
+function Letterhead({ logo, company, palette }: { logo: Buffer; company: CompanyIdentityResolved; palette?: PdfPalette }) {
+  const primary = palette?.primary ?? NAVY;
+  const accent = palette?.accent ?? GOLD;
   return (
     <>
       <View style={styles.letterhead}>
         <Image src={{ data: logo, format: 'png' }} style={styles.logo} />
-        <View style={styles.letterheadDivider} />
+        <View style={[styles.letterheadDivider, { backgroundColor: primary }]} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.coName}>{AGENCY.name}</Text>
-          <Text style={styles.coAddress}>{AGENCY.address}</Text>
-          <Text style={styles.coContact}>{AGENCY.email}   |   {AGENCY.phones.join('   |   ')}</Text>
+          <Text style={[styles.coName, { color: primary }]}>{company.name}</Text>
+          <Text style={styles.coAddress}>{company.address}</Text>
+          <Text style={styles.coContact}>{company.email}   |   {company.phones.join('   |   ')}</Text>
         </View>
       </View>
-      <View style={styles.goldRule} />
+      <View style={[styles.goldRule, { borderBottomColor: accent }]} />
     </>
   );
 }
 
-function Footnote() {
+function Footnote({ company }: { company: CompanyIdentityResolved }) {
   return (
     <Text style={styles.closingLine}>
-      This quotation has been prepared by {AGENCY.name}. For queries, please contact us at {AGENCY.email}
+      This quotation has been prepared by {company.name}. For queries, please contact us at {company.email}
     </Text>
   );
 }
@@ -420,7 +433,7 @@ function BrandedDayBlock({ day }: { day: OFDayPlan }) {
   );
 }
 
-function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
+function BrandedDocument({ data, logo, company }: { data: OFItinerary; logo: Buffer; company: CompanyIdentityResolved }) {
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
@@ -429,9 +442,9 @@ function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        <RunningHeader meta={data.meta} />
-        <RunningFooter />
-        <Letterhead logo={logo} />
+        <RunningHeader meta={data.meta} company={company} />
+        <RunningFooter company={company} />
+        <Letterhead logo={logo} company={company} />
 
         {/* ---------------- Cover / hero ---------------- */}
         <View wrap={false} style={{ position: 'relative', marginBottom: 16, paddingBottom: 6 }}>
@@ -663,6 +676,16 @@ function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
           </View>
         )}
 
+        {/* ---------------- TCS ---------------- */}
+        {(data.tcs?.rate || data.tcs?.notes) && (
+          <View wrap={false} style={{ marginTop: 16, marginBottom: 16 }}>
+            <BrandedHeading text={`TCS (Tax Collected at Source)${data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}`} />
+            {data.tcs.notes ? (
+              <Text style={[bStyles.noteText, { color: MUTED }]}>{data.tcs.notes}</Text>
+            ) : null}
+          </View>
+        )}
+
         {/* ---------------- Important notes ---------------- */}
         {data.notes.length > 0 && (
           <View wrap={false} style={{ marginTop: 16, marginBottom: 16 }}>
@@ -702,7 +725,7 @@ function BrandedDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
         <View wrap={false} style={bStyles.contactBand}>
           <DiagonalCorner size={50} corner="bottom-right" />
           <Text style={bStyles.contactTagline}>Because every journey deserves to be extraordinary.</Text>
-          <Text style={bStyles.contactLine}>{AGENCY.web}   |   {AGENCY.email}   |   {AGENCY.phones[0]}</Text>
+          <Text style={bStyles.contactLine}>{company.web}   |   {company.email}   |   {company.phones[0]}</Text>
         </View>
       </Page>
     </Document>
@@ -762,7 +785,8 @@ const bStyles = StyleSheet.create({
 // Classic — mirrors itinerary-docx.ts: solid navy banners/section headers,
 // shaded tables.
 // ============================================================================
-function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
+function ClassicDocument({ data, logo, company }: { data: OFItinerary; logo: Buffer; company: CompanyIdentityResolved }) {
+  const pal = getThemePalette(data.theme);
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
@@ -771,13 +795,13 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        <RunningHeader meta={data.meta} />
-        <RunningFooter />
-        <Letterhead logo={logo} />
+        <RunningHeader meta={data.meta} company={company} palette={pal} />
+        <RunningFooter company={company} />
+        <Letterhead logo={logo} company={company} palette={pal} />
 
-        <View style={styles.titleBlockC}>
-          <Text style={styles.titleC}>{data.meta.title || 'Untitled Trip'}</Text>
-          {destList.length > 0 && <Text style={styles.destLineC}>{destList.join('  ·  ')}</Text>}
+        <View style={[styles.titleBlockC, { borderTopColor: pal.primary, borderBottomColor: pal.primary }]}>
+          <Text style={[styles.titleC, { color: pal.primary }]}>{data.meta.title || 'Untitled Trip'}</Text>
+          {destList.length > 0 && <Text style={[styles.destLineC, { color: pal.primary }]}>{destList.join('  ·  ')}</Text>}
           {data.meta.tagline && <Text style={styles.taglineC}>{data.meta.tagline}</Text>}
           <Text style={styles.sublineC}>
             {[data.meta.guestName, data.meta.dateRangeShort, data.meta.duration, data.meta.referenceCode && `Ref ${data.meta.referenceCode}`].filter(Boolean).join('   |   ')}
@@ -786,11 +810,11 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.tripSummary.length > 0 && (
           <View wrap={false} style={{ marginTop: 10 }}>
-            <SectionBarC title="Trip Summary" />
+            <SectionBarC title="Trip Summary" color={pal.primary} />
             {data.tripSummary.map((r, i) => (
               <View key={r.id} style={[styles.rowC, i % 2 === 1 ? { backgroundColor: PALEBLUE } : {}]}>
-                <Text style={styles.rowLabelC}>{r.label}</Text>
-                <Text style={[styles.rowValueC, r.emphasis ? { color: GOLD, fontFamily: 'Helvetica-Bold' } : {}]}>{r.value}</Text>
+                <Text style={[styles.rowLabelC, { color: pal.primary }]}>{r.label}</Text>
+                <Text style={[styles.rowValueC, r.emphasis ? { color: pal.accent, fontFamily: 'Helvetica-Bold' } : {}]}>{r.value}</Text>
               </View>
             ))}
           </View>
@@ -798,12 +822,12 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {options.some((o) => o.hotels.length > 0) && (
           <View style={{ marginTop: 10 }}>
-            <SectionBarC title={options.filter((o) => o.hotels.length).length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation'} />
+            <SectionBarC title={options.filter((o) => o.hotels.length).length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation'} color={pal.primary} />
             {options.map((opt) =>
               opt.hotels.length > 0 ? (
                 <View key={opt.id} wrap={false} style={{ marginBottom: 8 }}>
-                  <View style={styles.optionBannerC}><Text style={styles.optionBannerTextC}>{opt.label.toUpperCase()}</Text></View>
-                  <View style={styles.tableHeadC}>
+                  <View style={[styles.optionBannerC, { backgroundColor: pal.primary }]}><Text style={styles.optionBannerTextC}>{opt.label.toUpperCase()}</Text></View>
+                  <View style={[styles.tableHeadC, { backgroundColor: pal.primary }]}>
                     {['City', 'Hotel', 'Stars', 'Room', 'Nts'].map((h, i) => (
                       <Text key={h} style={[styles.thC, { flex: [0.18, 0.4, 0.12, 0.22, 0.08][i] }]}>{h}</Text>
                     ))}
@@ -811,8 +835,8 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
                   {opt.hotels.map((h, i) => (
                     <View key={h.id} style={[styles.tdRowC, i % 2 === 1 ? { backgroundColor: PALEBLUE } : {}]}>
                       <Text style={[styles.tdC, { flex: 0.18 }]}>{h.city}</Text>
-                      <Text style={[styles.tdC, { flex: 0.4, fontFamily: 'Helvetica-Bold', color: LINK }]}>{h.hotel}</Text>
-                      <View style={{ flex: 0.12, paddingHorizontal: 2 }}><Stars count={h.stars} size={6} /></View>
+                      <Text style={[styles.tdC, { flex: 0.4, fontFamily: 'Helvetica-Bold', color: pal.primary }]}>{h.hotel}</Text>
+                      <View style={{ flex: 0.12, paddingHorizontal: 2 }}><Stars count={h.stars} size={6} color={pal.accent} /></View>
                       <Text style={[styles.tdC, { flex: 0.22 }]}>{h.room}</Text>
                       <Text style={[styles.tdC, { flex: 0.08 }]}>{h.nights}</Text>
                     </View>
@@ -825,8 +849,8 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.flights.length > 0 && (
           <View wrap={false} style={{ marginTop: 10 }}>
-            <SectionBarC title="Flights" />
-            <View style={styles.tableHeadC}>
+            <SectionBarC title="Flights" color={pal.primary} />
+            <View style={[styles.tableHeadC, { backgroundColor: pal.primary }]}>
               {['Airline', 'Flight', 'From', 'To', 'Dep.', 'Arr.', 'Class'].map((h, i) => (
                 <Text key={h} style={[styles.thC, { flex: [0.17, 0.11, 0.15, 0.15, 0.15, 0.15, 0.12][i] }]}>{h}</Text>
               ))}
@@ -847,8 +871,8 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.tours.length > 0 && (
           <View wrap={false} style={{ marginTop: 10 }}>
-            <SectionBarC title="Tours & Transfers" />
-            <View style={styles.tableHeadC}>
+            <SectionBarC title="Tours & Transfers" color={pal.primary} />
+            <View style={[styles.tableHeadC, { backgroundColor: pal.primary }]}>
               {['Tour / Transfer', 'Basis', 'Details'].map((h, i) => (
                 <Text key={h} style={[styles.thC, { flex: [0.4, 0.2, 0.4][i] }]}>{h}</Text>
               ))}
@@ -865,9 +889,9 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.days.length > 0 && (
           <View break style={{ marginTop: 10 }}>
-            <Text style={styles.daysHeadingC}>DAY-WISE ITINERARY</Text>
+            <Text style={[styles.daysHeadingC, { color: pal.primary, borderBottomColor: pal.primary }]}>DAY-WISE ITINERARY</Text>
             {data.days.map((day) => (
-              <DayBlockC key={day.id} day={day} />
+              <DayBlockC key={day.id} day={day} color={pal.primary} />
             ))}
           </View>
         )}
@@ -893,12 +917,21 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
           </View>
         )}
 
+        {(data.tcs?.rate || data.tcs?.notes) && (
+          <View style={{ marginTop: 10 }}>
+            <SectionBarC title={`TCS (Tax Collected at Source)${data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}`} color={pal.primary} />
+            {data.tcs.notes ? (
+              <Text style={styles.noteLineC}>{data.tcs.notes}</Text>
+            ) : null}
+          </View>
+        )}
+
         {data.notes.length > 0 && (
           <View style={{ marginTop: 10 }}>
-            <SectionBarC title="Important Notes" />
+            <SectionBarC title="Important Notes" color={pal.primary} />
             {data.notes.map((n) => (
               <Text key={n.id} style={styles.noteLineC}>
-                <Text style={{ fontFamily: 'Helvetica-Bold', color: NAVY }}>{n.label}: </Text>
+                <Text style={{ fontFamily: 'Helvetica-Bold', color: pal.primary }}>{n.label}: </Text>
                 {n.text}
               </Text>
             ))}
@@ -907,8 +940,8 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {hasCost && (
           <View wrap={false} style={{ marginTop: 10 }}>
-            <SectionBarC title="Package Cost — Comparison" />
-            <View style={styles.costHeadC}>
+            <SectionBarC title="Package Cost — Comparison" color={pal.primary} />
+            <View style={[styles.costHeadC, { backgroundColor: pal.primary }]}>
               <View style={[styles.costHeadCellC, { flex: 0.3 }]}>
                 <Text style={styles.costHeadLabelC}>{data.costComparison.componentLabel}</Text>
                 {data.costComparison.componentSub ? <Text style={styles.costHeadSubC}>{data.costComparison.componentSub}</Text> : null}
@@ -918,17 +951,17 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
               ))}
             </View>
             <View style={[styles.costRowC, { backgroundColor: PALEBLUE }]}>
-              <Text style={[styles.costCellLabelC, { flex: 0.3 }]}>Per Person</Text>
+              <Text style={[styles.costCellLabelC, { flex: 0.3, color: pal.primary }]}>Per Person</Text>
               {options.map((o) => (
                 <Text key={o.id} style={[styles.costCellC, { flex: 0.7 / options.length }]}>{money(o.perPerson)}</Text>
               ))}
             </View>
             <View style={[styles.costRowC, { backgroundColor: CREAM, paddingVertical: 0 }]}>
-              <View style={{ flex: 0.3, backgroundColor: GOLD, paddingVertical: 4, paddingHorizontal: 4 }}>
+              <View style={{ flex: 0.3, backgroundColor: pal.accent, paddingVertical: 4, paddingHorizontal: 4 }}>
                 <Text style={[styles.costCellLabelC, { color: '#FFFFFF', padding: 0 }]}>TOTAL PACKAGE COST</Text>
               </View>
               {options.map((o) => (
-                <Text key={o.id} style={[styles.costCellC, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: NAVY, fontSize: 10 }]}>{money(o.total)}</Text>
+                <Text key={o.id} style={[styles.costCellC, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: pal.primary, fontSize: 10 }]}>{money(o.total)}</Text>
               ))}
             </View>
             {data.costComparison.footnote ? <Text style={styles.footnoteC}>{data.costComparison.footnote}</Text> : null}
@@ -937,8 +970,8 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.hotelDifferences.length > 0 && (
           <View wrap={false} style={{ marginTop: 10 }}>
-            <View style={styles.optionBannerC}><Text style={styles.optionBannerTextC}>HOTEL DIFFERENCES BETWEEN OPTIONS</Text></View>
-            <View style={styles.tableHeadC}>
+            <View style={[styles.optionBannerC, { backgroundColor: pal.primary }]}><Text style={styles.optionBannerTextC}>HOTEL DIFFERENCES BETWEEN OPTIONS</Text></View>
+            <View style={[styles.tableHeadC, { backgroundColor: pal.primary }]}>
               <Text style={[styles.thC, { flex: 0.3 }]}>City</Text>
               {options.map((o) => <Text key={o.id} style={[styles.thC, { flex: 0.7 / options.length }]}>{o.label}</Text>)}
             </View>
@@ -946,28 +979,28 @@ function ClassicDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
               <View key={r.id} style={[styles.tdRowC, i % 2 === 1 ? { backgroundColor: PALEBLUE } : {}]}>
                 <Text style={[styles.tdC, { flex: 0.3 }]}>{r.city}</Text>
                 {options.map((o, idx) => (
-                  <Text key={o.id} style={[styles.tdC, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: LINK }]}>{(r.values || [])[idx] || ''}</Text>
+                  <Text key={o.id} style={[styles.tdC, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: pal.primary }]}>{(r.values || [])[idx] || ''}</Text>
                 ))}
               </View>
             ))}
           </View>
         )}
 
-        <Footnote />
+        <Footnote company={company} />
       </Page>
     </Document>
   );
 }
 
-function SectionBarC({ title }: { title: string }) {
-  return <View style={styles.sectionBarC}><Text style={styles.sectionBarTextC}>{title.toUpperCase()}</Text></View>;
+function SectionBarC({ title, color }: { title: string; color?: string }) {
+  return <View style={[styles.sectionBarC, color ? { backgroundColor: color } : {}]}><Text style={styles.sectionBarTextC}>{title.toUpperCase()}</Text></View>;
 }
 
-function DayBlockC({ day }: { day: OFDayPlan }) {
+function DayBlockC({ day, color }: { day: OFDayPlan; color?: string }) {
   const metaLine = [day.date, day.weekday].filter(Boolean).join(' · ');
   return (
     <View wrap={false} style={styles.dayBlockC}>
-      <View style={styles.dayHeadC}>
+      <View style={[styles.dayHeadC, color ? { backgroundColor: color } : {}]}>
         <Text style={styles.dayHeadTextC}>
           Day {day.num}{metaLine ? `   |   ${metaLine}   |   ` : '   |   '}{day.title}
         </Text>
@@ -991,7 +1024,8 @@ function DayBlockC({ day }: { day: OFDayPlan }) {
 // Modern — rounded "cards" (borderRadius, impossible in the .docx export),
 // mirrors OtherFormatPreviewModern (other-format-panel.tsx).
 // ============================================================================
-function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
+function ModernDocument({ data, logo, company }: { data: OFItinerary; logo: Buffer; company: CompanyIdentityResolved }) {
+  const pal = getThemePalette(data.theme);
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
@@ -1000,15 +1034,15 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        <RunningHeader meta={data.meta} />
-        <RunningFooter />
-        <Letterhead logo={logo} />
+        <RunningHeader meta={data.meta} company={company} palette={pal} />
+        <RunningFooter company={company} />
+        <Letterhead logo={logo} company={company} palette={pal} />
 
         <View
           wrap={false}
           style={[
             styles.card,
-            { alignItems: 'center', backgroundColor: PALEBLUE, borderTopWidth: 3, borderTopColor: LINK, borderBottomWidth: 3, borderBottomColor: LINK },
+            { alignItems: 'center', borderTopWidth: 3, borderTopColor: pal.primary, borderBottomWidth: 3, borderBottomColor: pal.primary },
           ]}
         >
           <Text style={styles.titleM}>{data.meta.title || 'Untitled Trip'}</Text>
@@ -1037,7 +1071,7 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
                 {pair.map((r, colIdx) => (
                   <View key={r.id} style={[styles.summaryRowM, { flex: 1, marginRight: colIdx === 0 ? 16 : 0 }]}>
                     <Text style={styles.summaryLabelM}>{r.label}</Text>
-                    <Text style={[styles.summaryValueM, r.emphasis ? { color: GOLD, fontFamily: 'Helvetica-Bold' } : {}]}>{r.value}</Text>
+                    <Text style={[styles.summaryValueM, r.emphasis ? { color: pal.accent, fontFamily: 'Helvetica-Bold' } : {}]}>{r.value}</Text>
                   </View>
                 ))}
                 {pair.length === 1 && <View style={{ flex: 1 }} />}
@@ -1056,9 +1090,9 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
                     <View
                       key={opt.id}
                       wrap={false}
-                      style={[styles.card, { flex: 1, marginRight: i < options.length - 1 ? 6 : 0, borderTopWidth: 3, borderTopColor: i % 2 === 0 ? NAVY : LINK }]}
+                      style={[styles.card, { flex: 1, marginRight: i < options.length - 1 ? 6 : 0, borderTopWidth: 3, borderTopColor: pal.primary }]}
                     >
-                      <View style={[styles.optionChipBoxM, { backgroundColor: i % 2 === 0 ? NAVY : LINK }]}>
+                      <View style={[styles.optionChipBoxM, { backgroundColor: pal.primary }]}>
                         <Text style={styles.optionChipM}>{opt.label.toUpperCase()}</Text>
                       </View>
                       {opt.hotels.map((h) => (
@@ -1079,7 +1113,7 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.flights.length > 0 && (
           <View wrap={false} style={styles.card}>
-            <SectionHeadM title="Flights" color={LINK} icon="plane" />
+            <SectionHeadM title="Flights" color={pal.primary} icon="plane" />
             <View style={styles.tableHeadM}>
               {['Airline', 'Flight', 'From', 'To', 'Dep.', 'Arr.', 'Class'].map((h, i) => (
                 <Text key={h} style={[styles.thM, { flex: [0.17, 0.11, 0.15, 0.15, 0.15, 0.15, 0.12][i] }]}>{h}</Text>
@@ -1101,7 +1135,7 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.tours.length > 0 && (
           <View wrap={false} style={styles.card}>
-            <SectionHeadM title="Tours & Transfers" color={GOLD} icon="mapPinned" />
+            <SectionHeadM title="Tours & Transfers" color={pal.accent} icon="mapPinned" />
             <View style={styles.tableHeadM}>
               {['Tour / Transfer', 'Basis', 'Details'].map((h, i) => (
                 <Text key={h} style={[styles.thM, { flex: [0.4, 0.2, 0.4][i] }]}>{h}</Text>
@@ -1119,9 +1153,9 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.days.length > 0 && (
           <View break>
-            <SectionHeadM title="Day-Wise Itinerary" icon="calendarRange" />
+            <SectionHeadM title="Day-Wise Itinerary" color={pal.primary} icon="calendarRange" />
             {data.days.map((day) => (
-              <DayCardM key={day.id} day={day} />
+              <DayCardM key={day.id} day={day} color={pal.primary} />
             ))}
           </View>
         )}
@@ -1151,13 +1185,23 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
           </View>
         )}
 
+        {(data.tcs?.rate || data.tcs?.notes) && (
+          <View wrap={false} style={styles.card}>
+            <GradientCardBg color={pal.primary} id="tcs-card" />
+            <SectionHeadM title={`TCS${data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}`} color={pal.primary} icon="percent" />
+            {data.tcs.notes ? (
+              <Text style={[styles.bulletLineM, { flex: 1 }]}>{data.tcs.notes}</Text>
+            ) : null}
+          </View>
+        )}
+
         {data.notes.length > 0 && (
           <View wrap={false} style={styles.card}>
-            <GradientCardBg color={GOLD} id="notes-card" />
-            <SectionHeadM title="Important Notes" color={GOLD} icon="stickyNote" />
+            <GradientCardBg color={pal.accent} id="notes-card" />
+            <SectionHeadM title="Important Notes" color={pal.accent} icon="stickyNote" />
             {data.notes.map((n) => (
               <View key={n.id} style={{ flexDirection: 'row', marginBottom: 6 }}>
-                <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 8, color: NAVY, marginRight: 6 }}>{n.label}:</Text>
+                <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 8, color: pal.primary, marginRight: 6 }}>{n.label}:</Text>
                 <Text style={[styles.bulletLineM, { flex: 1 }]}>{n.text}</Text>
               </View>
             ))}
@@ -1167,7 +1211,7 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
         {hasCost && (
           <View wrap={false} style={styles.card}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ marginRight: 5 }}><Icon shape="wallet" size={9} color={GOLD} /></View>
+              <View style={{ marginRight: 5 }}><Icon shape="wallet" size={9} color={pal.accent} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.costTitleM}>{data.costComparison.componentLabel}</Text>
                 {data.costComparison.componentSub ? <Text style={styles.costSubM}>{data.costComparison.componentSub}</Text> : null}
@@ -1196,7 +1240,7 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
 
         {data.hotelDifferences.length > 0 && (
           <View wrap={false} style={styles.card}>
-            <SectionHeadM title="Hotel Differences Between Options" color={LINK} icon="building2" />
+            <SectionHeadM title="Hotel Differences Between Options" color={pal.primary} icon="building2" />
             <View style={styles.tableHeadM}>
               <Text style={[styles.thM, { flex: 0.3 }]}>City</Text>
               {options.map((o) => <Text key={o.id} style={[styles.thM, { flex: 0.7 / options.length }]}>{o.label}</Text>)}
@@ -1205,14 +1249,14 @@ function ModernDocument({ data, logo }: { data: OFItinerary; logo: Buffer }) {
               <View key={r.id} style={[styles.tdRowM, i % 2 === 1 ? { backgroundColor: '#F8FAFC' } : {}]}>
                 <Text style={[styles.tdM, { flex: 0.3, fontFamily: 'Helvetica-Bold' }]}>{r.city}</Text>
                 {options.map((o, idx) => (
-                  <Text key={o.id} style={[styles.tdM, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: LINK }]}>{(r.values || [])[idx] || ''}</Text>
+                  <Text key={o.id} style={[styles.tdM, { flex: 0.7 / options.length, fontFamily: 'Helvetica-Bold', color: pal.primary }]}>{(r.values || [])[idx] || ''}</Text>
                 ))}
               </View>
             ))}
           </View>
         )}
 
-        <Footnote />
+        <Footnote company={company} />
       </Page>
     </Document>
   );
@@ -1278,12 +1322,13 @@ function SectionHeadM({ title, color = NAVY, icon }: { title: string; color?: st
   );
 }
 
-function DayCardM({ day }: { day: OFDayPlan }) {
+function DayCardM({ day, color }: { day: OFDayPlan; color?: string }) {
   const metaLine = [day.date, day.weekday, day.place].filter(Boolean).join('  ·  ');
+  const c = color ?? NAVY;
   return (
     <View wrap={false} style={styles.dayCardM}>
-      <View style={styles.dayCardHeadM}>
-        <View style={styles.dayCardBadgeM}><Text style={styles.dayCardBadgeTextM}>{day.num || '–'}</Text></View>
+      <View style={[styles.dayCardHeadM, { backgroundColor: c }]}>
+        <View style={styles.dayCardBadgeM}><Text style={[styles.dayCardBadgeTextM, { color: c }]}>{day.num || '–'}</Text></View>
         <View style={{ flex: 1 }}>
           <Text style={styles.dayCardTitleM}>{day.title}</Text>
           {metaLine ? <Text style={styles.dayCardMetaM}>{metaLine}</Text> : null}
@@ -1436,14 +1481,14 @@ export async function generateOtherFormatPdf(
   template: OFTemplate = 'classic'
 ): Promise<{ base64: string; filename: string } | { error: string }> {
   try {
-    const logo = await loadLogo();
+    const [logo, company] = await Promise.all([loadLogo(), getDefaultCompanyProfile()]);
     const doc =
       template === 'classic' ? (
-        <ClassicDocument data={data} logo={logo} />
+        <ClassicDocument data={data} logo={logo} company={company} />
       ) : template === 'branded' ? (
-        <BrandedDocument data={data} logo={logo} />
+        <BrandedDocument data={data} logo={logo} company={company} />
       ) : (
-        <ModernDocument data={data} logo={logo} />
+        <ModernDocument data={data} logo={logo} company={company} />
       );
     const buf = await renderToBuffer(doc);
     const filename = safeFilename('Itinerary', data.meta.guestName || data.meta.title, 'pdf');

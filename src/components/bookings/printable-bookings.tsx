@@ -5,7 +5,7 @@ import { formatINR } from '@/lib/utils';
 import { buildDetailEntries, bookingReference } from '@/lib/booking-details';
 import { format, isValid } from 'date-fns';
 import { PrintSettings } from './print-settings-dialog';
-import { COMPANY } from '@/lib/company';
+import { useDefaultCompanyProfile } from '@/hooks/use-default-company-profile';
 import {
   Plane,
   BedDouble,
@@ -55,6 +55,7 @@ const TypeIcon = ({ type, size = 18 }: { type?: string; size?: number }) => {
 };
 
 export function PrintableBookings({ client, bookings, settings }: PrintableBookingsProps) {
+  const company = useDefaultCompanyProfile();
   // Cancelled bookings are excluded from the printed summary.
   const sortedBookings = [...bookings]
     .filter((b) => b.status !== 'cancelled')
@@ -94,10 +95,10 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
           <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" className="inv-logo" />
         </div>
         <div className="inv-co">
-          <div className="inv-co-name">{COMPANY.name}</div>
-          <div className="inv-co-line"><MapPin size={11} /> {COMPANY.address}</div>
-          <div className="inv-co-line"><Phone size={11} /> {COMPANY.phones.join('  |  ')}</div>
-          <div className="inv-co-line"><Mail size={11} /> {COMPANY.email} &nbsp;|&nbsp; <Globe size={11} /> {COMPANY.web}</div>
+          <div className="inv-co-name">{company.name}</div>
+          <div className="inv-co-line"><MapPin size={11} /> {company.address}</div>
+          <div className="inv-co-line"><Phone size={11} /> {company.phones.join('  |  ')}</div>
+          <div className="inv-co-line"><Mail size={11} /> {company.email} &nbsp;|&nbsp; <Globe size={11} /> {company.web}</div>
         </div>
       </div>
 
@@ -264,16 +265,16 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
           <div className="inv-sign">
             <div className="inv-sign-line"></div>
             <div className="inv-sign-l1">Authorized Signature</div>
-            <div className="inv-sign-l2">{COMPANY.name}</div>
+            <div className="inv-sign-l2">{company.name}</div>
           </div>
         </div>
       </div>
 
       {/* ================= Footer bar ================= */}
       <div className="inv-bar">
-        <span><Phone size={12} /> {COMPANY.phones.join(' | ')}</span>
-        <span><Mail size={12} /> {COMPANY.email}</span>
-        <span><Globe size={12} /> {COMPANY.web}</span>
+        <span><Phone size={12} /> {company.phones.join(' | ')}</span>
+        <span><Mail size={12} /> {company.email}</span>
+        <span><Globe size={12} /> {company.web}</span>
       </div>
     </div>
   );

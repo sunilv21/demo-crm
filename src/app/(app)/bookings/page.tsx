@@ -68,6 +68,7 @@ import { generateBookingVoucherDocx } from '@/app/actions/voucher-docx';
 import { generateBookingVoucherPdf } from '@/app/actions/voucher-pdf';
 import { useAppUser, useCollection, useDoc, useFirestore, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, useUser } from '@/firebase';
 import { query, doc, collection, where, orderBy, limit, getDoc, serverTimestamp } from 'firebase/firestore';
+import { logAuditClient, computeDiff } from '@/lib/audit-log-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { CancelRefundDialog } from '@/components/bookings/cancel-refund-dialog';
@@ -418,9 +419,8 @@ export default function BookingsPage() {
     if (!bookings) return;
     let results = bookings;
     // Agents manage only bookings that are theirs — created by them, or
-    // credited to them via agentId (a teammate entered it on their behalf,
-    // but they still own its pricing). Their revenue is private to them.
-    if (canViewRevenue && user) {
+    // credited to them via agentId. Admins see all bookings.
+    if (isAgent && canViewRevenue && user) {
       results = results.filter(booking => booking.createdBy === user.uid || booking.agentId === user.uid);
     }
     if (searchTerm) {
@@ -455,7 +455,18 @@ export default function BookingsPage() {
   const handleAddBooking = (newBookingData: Omit<Booking, 'id'>) => {
     if (!firestore || !newBookingData.clientId) return;
     const bookingsCollection = collection(firestore, 'bookings');
-    addDocumentNonBlocking(bookingsCollection, newBookingData);
+    const newDocRef = doc(bookingsCollection);
+    setDocumentNonBlocking(newDocRef, newBookingData);
+    logAuditClient(firestore, {
+      action: 'booking.created',
+      targetType: 'booking',
+      targetId: newDocRef.id,
+      targetLabel: `${newBookingData.bookingType} – ${newBookingData.clientName}`,
+      actorId: user?.uid ?? '',
+      actorName: user?.displayName || 'Unknown',
+      clientId: newBookingData.clientId,
+      metadata: { bookingType: newBookingData.bookingType, total: newBookingData.total },
+    });
     setIsFormOpen(false);
     toast({ title: 'Booking Created', description: `A new booking for ${newBookingData.clientName} has been created.` });
   };
@@ -504,6 +515,20 @@ export default function BookingsPage() {
       if (!firestore || !editingBooking) return;
       const bookingRef = doc(firestore, 'bookings', editingBooking.id);
       setDocumentNonBlocking(bookingRef, updatedData, { merge: true });
+      const BOOKING_FIELDS = ['bookingType','clientName','status','startDate','endDate','total','cost','supplier','destination','notes','agentId'];
+      const changes = computeDiff(editingBooking as any, updatedData as any, BOOKING_FIELDS);
+      if (Object.keys(changes).length > 0) {
+        logAuditClient(firestore, {
+          action: 'booking.updated',
+          targetType: 'booking',
+          targetId: editingBooking.id,
+          targetLabel: `${editingBooking.bookingType} – ${editingBooking.clientName}`,
+          actorId: user?.uid ?? '',
+          actorName: user?.displayName || 'Unknown',
+          clientId: editingBooking.clientId,
+          metadata: { changes },
+        });
+      }
       setEditingBooking(null);
       toast({ title: "Booking Updated", description: "The booking has been successfully updated." });
   };
@@ -516,6 +541,16 @@ export default function BookingsPage() {
   const handleDeleteBooking = () => {
     if (!firestore || !bookingToDelete) return;
     deleteDocumentNonBlocking(doc(firestore, 'bookings', bookingToDelete.id));
+    logAuditClient(firestore, {
+      action: 'booking.deleted',
+      targetType: 'booking',
+      targetId: bookingToDelete.id,
+      targetLabel: `${bookingToDelete.bookingType} – ${bookingToDelete.clientName}`,
+      actorId: user?.uid ?? '',
+      actorName: user?.displayName || 'Unknown',
+      clientId: bookingToDelete.clientId,
+      metadata: { bookingType: bookingToDelete.bookingType, total: bookingToDelete.total },
+    });
     toast({
       variant: 'destructive',
       title: 'Booking deleted',
@@ -526,8 +561,8 @@ export default function BookingsPage() {
 
 
   // Agents only ever work with bookings that are theirs (created by them, or
-  // credited to them via agentId); everyone else sees all.
-  const scopedBookings = (canViewRevenue && user)
+  // credited to them via agentId). Admins have canViewRevenue too but see ALL.
+  const scopedBookings = (isAgent && canViewRevenue && user)
     ? (bookings || []).filter(b => b.createdBy === user.uid || b.agentId === user.uid)
     : (bookings || []);
   const hasActiveFilters = !!searchTerm || statusFilter !== 'All' || bookingTypeFilter !== 'All' || !!dateRange?.from || !!dateRange?.to || agentFilter !== 'All';

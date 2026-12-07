@@ -487,17 +487,101 @@ export type Booking = {
 };
 
 
+export type BankAccount = {
+  id: string;
+  label: string;
+  accountName: string;
+  bankName: string;
+  accountNumber: string;
+  ifsc: string;
+  branch?: string;
+  upiId?: string;
+};
+
+export type InvoiceLineItem = {
+  description: string;
+  hsn?: string;
+  qty: number;
+  unitPrice: number;
+  amount: number;
+  gstRate: number;
+  cgst: number;
+  sgst: number;
+  igst: number;
+};
+
+export type InvoicePayment = {
+  id: string;
+  amount: number;
+  date: string;
+  mode: PaymentMode;
+  reference?: string;
+  note?: string;
+  source: 'manual' | 'booking';
+  bookingPaymentId?: string;
+  recordedAt: any;
+  recordedBy: string;
+  recordedByName?: string;
+};
+
 export type Invoice = {
   id: string;
-  bookingId: string;
+  invoiceNumber: string;
+
+  clientId: string;
   clientName: string;
-  amount: number;
+  bookingId?: string | null;
+
+  billingName: string;
+  billingEmail?: string;
+  billingPhone?: string;
+  billingAddress?: string;
+  billingGstin?: string;
+
+  companyId?: string;
+  companyName: string;
+  companyEmail?: string;
+  companyPhone?: string;
+  companyAddress?: string;
+  companyGstin?: string;
+  companyLogoUrl?: string | null;
+
+  issueDate: string;
   dueDate: string;
-  status: 'paid' | 'unpaid' | 'overdue';
+
+  items: InvoiceLineItem[];
+
+  subtotal: number;
+  discountType?: 'flat' | 'percent' | null;
+  discountValue?: number;
+  discountAmount: number;
+  taxableAmount: number;
+  isInterstate: boolean;
+  totalCgst: number;
+  totalSgst: number;
+  totalIgst: number;
+  totalTax: number;
+  total: number;
+
+  payments: InvoicePayment[];
+  amountPaid: number;
+  amountDue: number;
+  status: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled';
+
+  upiId?: string;
+  bankAccountName?: string;
+  bankName?: string;
+  bankAccount?: string;
+  bankIfsc?: string;
+  bankBranch?: string;
+  notes?: string;
+  terms?: string;
+  currency: string;
+
   createdAt: any;
   updatedAt: any;
   createdBy: string;
-  updatedBy: string;
+  updatedBy?: string;
 };
 
 export type CustomerLog = {
@@ -872,6 +956,8 @@ export type WhatsAppCampaign = {
   totalRecipients: number;
   sentCount: number;
   failedCount: number;
+  deliveredCount?: number;
+  readCount?: number;
   createdAt: any;
   updatedAt: any;
   createdBy: string;
@@ -912,6 +998,28 @@ export type WhatsAppTemplate = {
   updatedBy: string;
 };
 
+export type WhatsAppSnippet = {
+  id: string;
+  type: 'greeting' | 'closing';
+  label: string;
+  text: string;
+  createdBy: string;
+  createdAt: any;
+  updatedAt: any;
+};
+
+export type MediaLibraryItem = {
+  id: string;
+  url: string;
+  name: string;
+  folder: string;
+  bytes: number;
+  mimeType: string;
+  uploadedBy: string;
+  uploadedByName: string;
+  createdAt: any;
+};
+
 // Append-only audit trail for higher-signal admin/email actions (Phase 4).
 // Written both server-side (mailbox API routes, via adminDb) and
 // client-side (campaign/template actions — see firestore.rules, immutable
@@ -937,16 +1045,25 @@ export type AuditAction =
   | 'whatsapp_template.created'
   | 'whatsapp_template.updated'
   | 'whatsapp_template.deleted'
-  | 'client.merged';
+  | 'client.merged'
+  | 'client.created'
+  | 'client.updated'
+  | 'booking.created'
+  | 'booking.updated'
+  | 'booking.deleted'
+  | 'booking.cancelled'
+  | 'booking.payment_updated'
+  | 'booking.archived';
 
 export type AuditLog = {
   id: string;
   action: AuditAction;
-  targetType: 'mailbox' | 'campaign' | 'template' | 'whatsapp_account' | 'whatsapp_campaign' | 'whatsapp_template' | 'client';
+  targetType: 'mailbox' | 'campaign' | 'template' | 'whatsapp_account' | 'whatsapp_campaign' | 'whatsapp_template' | 'client' | 'booking';
   targetId: string;
   targetLabel: string;
   actorId: string;
   actorName: string;
+  clientId?: string;
   metadata?: Record<string, any> | null;
   createdAt: any;
 };

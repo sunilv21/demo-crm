@@ -3,37 +3,40 @@
 import { PageHeader } from '@/components/common/page-header';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmailAccountsTab } from '@/components/settings/email-accounts-tab';
-import { InboxTab } from '@/components/settings/inbox-tab';
-import { TemplatesTab } from '@/components/settings/templates-tab';
+import { WhatsAppAccountsTab } from '@/components/settings/whatsapp-accounts-tab';
 import { AuditLogTab } from '@/components/settings/audit-log-tab';
+import { CompanyProfileTab } from '@/components/settings/company-profile-tab';
+import { MediaLibraryTab } from '@/components/settings/media-library-tab';
+import { ItineraryThemeTab } from '@/components/settings/itinerary-theme-tab';
 
-// Extensible admin-only settings area. "Email Accounts" + "Inbox" +
-// "Templates" + "Audit Log" today; future integrations (SMS, payment
-// gateway, ...) are additional TabsTrigger/TabsContent pairs alongside
-// these. The top-level "Inbox" nav item (src/app/(app)/inbox/page.tsx) is
-// the daily-use surface for admin/manager/agent — this page stays the
-// admin-only config + oversight home (Audit Log is admin-only, not
-// duplicated onto /inbox).
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Settings" description="Connected mailboxes and integrations." />
+      <PageHeader title="Settings" description="Connected accounts and integrations." />
 
-      <Tabs defaultValue="email-accounts" className="mt-2">
-        <TabsList>
+      <Tabs defaultValue="company" className="mt-2">
+        <TabsList style={{ '--tab-glow': 'rgba(139,92,246,0.5)', '--tab-glow-text': 'rgb(109,40,217)', '--tab-active-bg': 'rgba(139,92,246,0.12)' } as React.CSSProperties}>
+          <TabsTrigger value="company">Company Profile</TabsTrigger>
+          <TabsTrigger value="media">Media Library</TabsTrigger>
           <TabsTrigger value="email-accounts">Email Accounts</TabsTrigger>
-          <TabsTrigger value="inbox">Inbox</TabsTrigger>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
+          <TabsTrigger value="whatsapp-accounts">WhatsApp Accounts</TabsTrigger>
+          <TabsTrigger value="itinerary-theme">Itinerary Theme</TabsTrigger>
           <TabsTrigger value="audit-log">Audit Log</TabsTrigger>
         </TabsList>
+        <TabsContent value="company" className="mt-4">
+          <CompanyProfileTab />
+        </TabsContent>
+        <TabsContent value="media" className="mt-4">
+          <MediaLibraryTab />
+        </TabsContent>
         <TabsContent value="email-accounts" className="mt-4">
           <EmailAccountsTab />
         </TabsContent>
-        <TabsContent value="inbox" className="mt-4">
-          <InboxTab />
+        <TabsContent value="whatsapp-accounts" className="mt-4">
+          <WhatsAppAccountsTab />
         </TabsContent>
-        <TabsContent value="templates" className="mt-4">
-          <TemplatesTab />
+        <TabsContent value="itinerary-theme" className="mt-4">
+          <ItineraryThemeTab />
         </TabsContent>
         <TabsContent value="audit-log" className="mt-4">
           <AuditLogTab />

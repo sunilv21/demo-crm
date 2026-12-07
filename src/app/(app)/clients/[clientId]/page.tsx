@@ -2,7 +2,8 @@
 
 import { useParams } from 'next/navigation';
 import { useAppUser, useCollection, useDoc, useFirestore, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { collection, doc, query, where, serverTimestamp } from 'firebase/firestore';
+import { logAuditClient, computeDiff } from '@/lib/audit-log-client';
+import { collection, doc, getDocs, query, where, serverTimestamp, writeBatch } from 'firebase/firestore';
 import type { Client, User as StaffUser } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { visaStatusGlow, clientIdFromSlug, formatINR } from '@/lib/utils';
@@ -276,9 +277,42 @@ export default function ClientProfilePage() {
     );
   }
 
-  const handleUpdateClient = (updatedData: Partial<Client>) => {
-    if (!clientRef) return;
+  const handleUpdateClient = async (updatedData: Partial<Client>) => {
+    if (!clientRef || !firestore) return;
     setDocumentNonBlocking(clientRef, { ...updatedData, updatedAt: serverTimestamp() }, { merge: true });
+
+    // If the name changed, propagate it to all linked bookings, follow-ups, and logs.
+    if (updatedData.name && updatedData.name !== client?.name) {
+      const newName = updatedData.name;
+      const collections = ['bookings', 'follow_ups', 'customer_logs'];
+      for (const col of collections) {
+        const snap = await getDocs(query(collection(firestore, col), where('clientId', '==', clientId)));
+        if (snap.empty) continue;
+        const batch = writeBatch(firestore);
+        snap.docs.forEach(d => batch.update(d.ref, { clientName: newName }));
+        await batch.commit();
+      }
+    }
+
+    // Audit client field changes.
+    if (firestore && authUser && client) {
+      const CLIENT_FIELDS = ['name','email','phone','status','visaStatus','nationality','gender',
+        'travelPurpose','preferredDestination','dateOfBirth','assignedEmployees','organizationId','doNotEmail','preferences'];
+      const changes = computeDiff(client as any, updatedData as any, CLIENT_FIELDS);
+      if (Object.keys(changes).length > 0) {
+        logAuditClient(firestore, {
+          action: 'client.updated',
+          targetType: 'client',
+          targetId: clientId,
+          targetLabel: client.name,
+          actorId: authUser.uid,
+          actorName: authUser.displayName || authUser.email || 'Unknown',
+          clientId,
+          metadata: { changes },
+        });
+      }
+    }
+
     setIsEditOpen(false);
     toast({ title: 'Client updated', description: 'Changes have been saved.' });
   };

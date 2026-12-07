@@ -7,6 +7,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { Client, LocalAuth, MessageMedia } from 'whatsapp-web.js';
 import * as qrcode from 'qrcode';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { adminDb } from './firebase-admin';
 
 const GROUP_POLL_INTERVAL_MS = 10_000;
@@ -467,12 +470,47 @@ class ClientManager {
 
     const { canonicalJid, contactName, contactPhone, isGroup } = await resolveSendTarget(client, to);
     await prewarmChat(client, canonicalJid);
-    const messageMedia = new MessageMedia(media.mimetype, media.base64, media.filename);
+
+    // For large files (PDFs with embedded fonts) passing base64 through
+    // puppeteer IPC causes "Cannot read properties of undefined (reading
+    // 'getChat')". If a mediaUrl is available, fetch the file from there and
+    // write to a temp file — avoids IPC entirely. Fall back to base64 for
+    // small files or when no URL is available.
+    let messageMedia: MessageMedia;
+    let tmpFile: string | null = null;
+    const fileSizeBytes = Buffer.byteLength(media.base64, 'base64');
+    const USE_URL = media.mediaUrl && fileSizeBytes > 256 * 1024;
+
+    if (USE_URL) {
+      const ext = media.filename.includes('.') ? media.filename.split('.').pop() : 'pdf';
+      tmpFile = path.join(os.tmpdir(), `wa-media-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`);
+      const resp = await fetch(media.mediaUrl!);
+      if (!resp.ok) throw new Error(`Failed to fetch media from URL: ${resp.status}`);
+      const buf = Buffer.from(await resp.arrayBuffer());
+      fs.writeFileSync(tmpFile, buf);
+      messageMedia = await MessageMedia.fromFilePath(tmpFile);
+      messageMedia.filename = media.filename;
+    } else if (fileSizeBytes > 256 * 1024) {
+      // No URL available but file is large — write base64 to temp file
+      const ext = media.filename.includes('.') ? media.filename.split('.').pop() : 'pdf';
+      tmpFile = path.join(os.tmpdir(), `wa-media-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`);
+      fs.writeFileSync(tmpFile, Buffer.from(media.base64, 'base64'));
+      messageMedia = await MessageMedia.fromFilePath(tmpFile);
+      messageMedia.filename = media.filename;
+    } else {
+      messageMedia = new MessageMedia(media.mimetype, media.base64, media.filename);
+    }
+
     const isImage = media.mimetype.startsWith('image/');
-    const sent = await client.sendMessage(canonicalJid, messageMedia, {
-      caption: media.caption,
-      sendMediaAsDocument: !isImage,
-    });
+    let sent: any;
+    try {
+      sent = await client.sendMessage(canonicalJid, messageMedia, {
+        caption: media.caption,
+        sendMediaAsDocument: !isImage,
+      });
+    } finally {
+      if (tmpFile) try { fs.unlinkSync(tmpFile); } catch {}
+    }
     const chatId = sent?.to ?? canonicalJid;
 
     await adminDb()

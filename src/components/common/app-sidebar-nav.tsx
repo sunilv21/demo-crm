@@ -96,6 +96,7 @@ const topNavItems: NavItem[] = [
   { href: '/activity', icon: Activity, label: 'Activity', allow: ALL_ROLES },
   { href: '/inbox', icon: Mail, label: 'Inbox', allow: EMAIL_ROLES },
   { href: '/database', icon: Database, label: 'Database', allow: ALL_ROLES },
+  { href: '/settings', icon: Settings, label: 'Settings', allow: ADMIN_ONLY },
 ];
 
 const employeeMgmtItems: NavItem[] = [
@@ -104,7 +105,6 @@ const employeeMgmtItems: NavItem[] = [
   { href: '/holidays', icon: CalendarDays, label: 'Holidays', allow: ALL_ROLES },
   { href: '/payroll', icon: Wallet, label: 'Payroll', allow: ADMIN_ONLY },
   { href: '/users', icon: Users, label: 'Users', allow: ADMIN_ONLY },
-  { href: '/settings', icon: Settings, label: 'Settings', allow: ADMIN_ONLY },
 ];
 
 const financeItems: NavItem[] = [

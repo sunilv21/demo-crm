@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
     'google-gax',
     'jwks-rsa',
     'jose',
+    // Keep the PDF renderer's font parser on Node's native module loader.
+    '@react-pdf/renderer',
   ],
   // The voucher .docx generator (src/app/actions/docx-helpers.ts) reads
   // public/Unfoldmaps-logo.png off disk at runtime via fs.readFileSync rather than
@@ -37,6 +39,7 @@ const nextConfig: NextConfig = {
   // where the whole repo is on disk. This forces it to be included in every server bundle.
   outputFileTracingIncludes: {
     '/**': ['./public/Unfoldmaps-logo.png'],
+    '/**/invoices': ['./public/fonts/NotoSans-*.ttf'],
   },
   // Pin the workspace root explicitly. Without this, Turbopack scans upward
   // for lockfiles and can pick the wrong one if an unrelated package-lock.json
@@ -96,7 +99,13 @@ const nextConfig: NextConfig = {
         hostname: 'images.pexels.com',
         port: '',
         pathname: '/**',
-      }
+      },
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
 };

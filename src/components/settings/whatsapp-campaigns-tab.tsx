@@ -13,13 +13,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Megaphone, PlusCircle } from 'lucide-react';
+import { Megaphone, PlusCircle, Pause, Play, XCircle, CheckCheck, Eye, Loader2 } from 'lucide-react';
 import type { WhatsAppCampaign } from '@/lib/types';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { collection, query, orderBy, doc, updateDoc, writeBatch, getDocs, where, serverTimestamp } from 'firebase/firestore';
 import { NewWhatsAppCampaignDialog } from '@/components/whatsapp-campaigns/new-whatsapp-campaign-dialog';
 import { WhatsAppCampaignDetailDialog } from '@/components/whatsapp-campaigns/whatsapp-campaign-detail-dialog';
 import { processWhatsAppCampaignNow } from '@/lib/whatsapp-campaign-client';
+import { useToast } from '@/hooks/use-toast';
 
 const STATUS_VARIANT: Record<WhatsAppCampaign['status'], string> = {
   paused: '',
@@ -30,17 +31,17 @@ const STATUS_VARIANT: Record<WhatsAppCampaign['status'], string> = {
 
 const AUTO_POLL_INTERVAL_MS = 20_000;
 
-// Mirrors src/components/settings/campaigns-tab.tsx (email), plus an
-// auto-poll: whatsapp_web sends go through the local bridge process, which
-// only this machine can reach, so unlike email there's no scheduled Cloud
-// Function backing sends up — this tab has to nudge the queue itself while
-// it's open. Silent on failure (no toast) — same "background sync doesn't
-// spam toasts" convention as the Inbox tab's auto-refresh.
-export function WhatsAppCampaignsTab() {
+interface WhatsAppCampaignsTabProps {
+  onViewAnalytics?: () => void;
+}
+
+export function WhatsAppCampaignsTab({ onViewAnalytics }: WhatsAppCampaignsTabProps = {}) {
   const firestore = useFirestore();
   const { user } = useUser();
+  const { toast } = useToast();
   const [isNewOpen, setIsNewOpen] = useState(false);
   const [selectedCampaign, setSelectedCampaign] = useState<WhatsAppCampaign | null>(null);
+  const [actioningId, setActioningId] = useState<string | null>(null);
 
   const campaignsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -59,17 +60,77 @@ export function WhatsAppCampaignsTab() {
         processWhatsAppCampaignNow(user!, id).catch(() => {});
       }
     }
-    // Fire immediately (e.g. right after starting/resuming a campaign, or
-    // reopening this tab with one already running) rather than waiting out
-    // the first interval tick — setInterval alone only fires after the
-    // delay, never on register.
     processAll();
     const interval = setInterval(processAll, AUTO_POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-    // runningIds is derived fresh each render; runningKey is its stable
-    // dependency so this doesn't restart the interval every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, runningKey]);
+
+  async function handlePause(e: React.MouseEvent, c: WhatsAppCampaign) {
+    e.stopPropagation();
+    if (!firestore) return;
+    setActioningId(c.id);
+    try {
+      await updateDoc(doc(firestore, 'whatsapp_campaigns', c.id), {
+        status: 'paused',
+        updatedAt: serverTimestamp(),
+      });
+      toast({ title: 'Campaign paused' });
+    } catch (err: any) {
+      toast({ title: 'Failed to pause', description: err?.message, variant: 'destructive' });
+    } finally {
+      setActioningId(null);
+    }
+  }
+
+  async function handleResume(e: React.MouseEvent, c: WhatsAppCampaign) {
+    e.stopPropagation();
+    if (!firestore) return;
+    setActioningId(c.id);
+    try {
+      await updateDoc(doc(firestore, 'whatsapp_campaigns', c.id), {
+        status: 'running',
+        updatedAt: serverTimestamp(),
+      });
+      toast({ title: 'Campaign resumed' });
+    } catch (err: any) {
+      toast({ title: 'Failed to resume', description: err?.message, variant: 'destructive' });
+    } finally {
+      setActioningId(null);
+    }
+  }
+
+  async function handleCancel(e: React.MouseEvent, c: WhatsAppCampaign) {
+    e.stopPropagation();
+    if (!firestore) return;
+    if (!confirm(`Cancel campaign "${c.name}"? Unsent messages will be cancelled.`)) return;
+    setActioningId(c.id);
+    try {
+      // Atomically cancel the campaign + all pending/retrying recipients
+      // so the processor can never pick them up again
+      const recipientsSnap = await getDocs(
+        query(
+          collection(firestore, 'whatsapp_campaign_recipients'),
+          where('campaignId', '==', c.id),
+          where('status', 'in', ['pending', 'retrying'])
+        )
+      );
+      const batch = writeBatch(firestore);
+      batch.update(doc(firestore, 'whatsapp_campaigns', c.id), {
+        status: 'cancelled',
+        updatedAt: serverTimestamp(),
+      });
+      recipientsSnap.docs.forEach((d) =>
+        batch.update(d.ref, { status: 'cancelled', updatedAt: serverTimestamp() })
+      );
+      await batch.commit();
+      toast({ title: 'Campaign cancelled' });
+    } catch (err: any) {
+      toast({ title: 'Failed to cancel', description: err?.message, variant: 'destructive' });
+    } finally {
+      setActioningId(null);
+    }
+  }
 
   return (
     <div>
@@ -80,7 +141,7 @@ export function WhatsAppCampaignsTab() {
         </Button>
       </div>
 
-      <NewWhatsAppCampaignDialog open={isNewOpen} onOpenChange={setIsNewOpen} />
+      <NewWhatsAppCampaignDialog open={isNewOpen} onOpenChange={setIsNewOpen} onViewAnalytics={onViewAnalytics} />
       {selectedCampaign && (
         <WhatsAppCampaignDetailDialog
           campaign={selectedCampaign}
@@ -97,6 +158,7 @@ export function WhatsAppCampaignsTab() {
               <TableHead>Status</TableHead>
               <TableHead>Progress</TableHead>
               <TableHead>Created</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -105,7 +167,8 @@ export function WhatsAppCampaignsTab() {
                 <TableRow key={i}>
                   <TableCell><Skeleton className="h-4 w-40" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-16" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                  <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                   <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                 </TableRow>
               ))}
@@ -120,12 +183,56 @@ export function WhatsAppCampaignsTab() {
                       {c.name}
                     </div>
                   </TableCell>
-                  <TableCell><Badge variant="secondary" className={STATUS_VARIANT[c.status]}>{c.status}</Badge></TableCell>
+                  <TableCell>
+                    <Badge variant="secondary" className={STATUS_VARIANT[c.status]}>{c.status}</Badge>
+                  </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {c.sentCount} sent · {c.failedCount} failed / {c.totalRecipients} total
+                    <div className="flex flex-wrap gap-x-3 gap-y-0.5">
+                      <span>{c.sentCount} sent</span>
+                      <span>{c.failedCount} failed</span>
+                      {(c.deliveredCount ?? 0) > 0 && (
+                        <span className="flex items-center gap-1">
+                          <CheckCheck className="h-3.5 w-3.5 text-blue-500" />
+                          {c.deliveredCount} delivered
+                        </span>
+                      )}
+                      {(c.readCount ?? 0) > 0 && (
+                        <span className="flex items-center gap-1">
+                          <Eye className="h-3.5 w-3.5 text-green-500" />
+                          {c.readCount} read
+                        </span>
+                      )}
+                      <span className="text-muted-foreground/60">/ {c.totalRecipients} total</span>
+                    </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {c.createdAt?.toDate ? c.createdAt.toDate().toLocaleDateString() : ''}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                      {actioningId === c.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground mx-2" />
+                      ) : (
+                        <>
+                          {c.status === 'running' && (
+                            <Button size="sm" variant="ghost" onClick={(e) => handlePause(e, c)} title="Pause">
+                              <Pause className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {c.status === 'paused' && (
+                            <Button size="sm" variant="ghost" onClick={(e) => handleResume(e, c)} title="Resume">
+                              <Play className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {(c.status === 'running' || c.status === 'paused') && (
+                            <Button size="sm" variant="ghost" onClick={(e) => handleCancel(e, c)} title="Cancel"
+                              className="text-destructive hover:text-destructive">
+                              <XCircle className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

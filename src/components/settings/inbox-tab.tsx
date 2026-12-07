@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { RefreshCw, Mail, Paperclip, CircleAlert, Loader2 } from 'lucide-react';
+import { RefreshCw, Mail, Paperclip, CircleAlert, Loader2, PauseCircle, PlayCircle } from 'lucide-react';
 import { EmailBodyFrame } from './email-body-frame';
 import type { Mailbox, InboxMessage } from '@/lib/types';
 import {
@@ -24,7 +24,7 @@ import {
 } from '@/firebase';
 import { collection, query, orderBy, where, doc, limit } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { syncMailboxNow } from '@/lib/mailbox-client';
+import { syncMailboxNow, toggleMailboxEnabled } from '@/lib/mailbox-client';
 import { cn } from '@/lib/utils';
 
 export function InboxTab() {
@@ -34,6 +34,7 @@ export function InboxTab() {
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>('');
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isTogglingSync, setIsTogglingSync] = useState(false);
 
   const mailboxesQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -94,6 +95,24 @@ export function InboxTab() {
     return runSync();
   }
 
+  async function handleToggleSync() {
+    if (!user || !selectedMailbox) return;
+    setIsTogglingSync(true);
+    try {
+      await toggleMailboxEnabled(user, selectedMailbox.id, !selectedMailbox.isEnabled);
+      toast({
+        title: selectedMailbox.isEnabled ? 'Sync stopped' : 'Sync started',
+        description: selectedMailbox.isEnabled
+          ? `${selectedMailbox.email} will no longer sync.`
+          : `${selectedMailbox.email} will sync again.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Failed', description: err?.message });
+    } finally {
+      setIsTogglingSync(false);
+    }
+  }
+
   // Auto-refresh the selected mailbox every 1 minute while this tab is open,
   // in addition to the manual Refresh button.
   useEffect(() => {
@@ -150,10 +169,29 @@ export function InboxTab() {
             </span>
           )}
         </div>
-        <Button variant="outline" onClick={handleRefresh} disabled={isSyncing || !selectedMailboxId}>
-          <RefreshCw className={cn('mr-2 h-4 w-4', isSyncing && 'animate-spin')} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleRefresh} disabled={isSyncing || !selectedMailboxId}>
+            <RefreshCw className={cn('mr-2 h-4 w-4', isSyncing && 'animate-spin')} />
+            Refresh
+          </Button>
+          {selectedMailbox && (
+            <Button
+              variant="outline"
+              onClick={handleToggleSync}
+              disabled={isTogglingSync}
+              className={cn(selectedMailbox.isEnabled ? 'text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/5' : 'text-green-600 hover:text-green-700 border-green-300 hover:bg-green-50')}
+            >
+              {isTogglingSync ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : selectedMailbox.isEnabled ? (
+                <PauseCircle className="mr-2 h-4 w-4" />
+              ) : (
+                <PlayCircle className="mr-2 h-4 w-4" />
+              )}
+              {selectedMailbox.isEnabled ? 'Stop Sync' : 'Start Sync'}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] gap-4">

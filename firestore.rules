@@ -1,4 +1,4 @@
-﻿
+
 /**
  * @file firestore.rules
  * @description Firestore Security Rules for the Unfold Maps CRM application.
@@ -287,7 +287,7 @@ service cloud.firestore {
     match /whatsapp_campaign_recipients/{id} {
       allow read, create, delete: if canUseEmail();
       allow update: if canUseEmail()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
     }
 
     // Canned WhatsApp text — same shape as email_templates above.
@@ -295,11 +295,42 @@ service cloud.firestore {
       allow read, create, update, delete: if canUseEmail();
     }
 
+    // Personal greeting/closing snippets for WhatsApp templates — any signed-in
+    // staff member can manage their own snippets.
+    match /whatsapp_snippets/{id} {
+      allow read, create, update, delete: if isSignedIn();
+    }
+
+    // Multiple company profiles — read by all staff, write by admin.
+    match /company_profiles/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Company profile (letterhead details, logo URL) — single doc "main".
+    // Any signed-in staff can read (needed for letterhead rendering); only admin writes.
+    match /company_settings/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Media library — shared image store for campaigns, templates, documents.
+    // Any staff can upload (create) and read; only admin/manager can delete.
+    match /media_library/{id} {
+      allow read, create: if isSignedIn();
+      allow delete: if isAdminOrManager();
+      allow update: if false;
+    }
+
     // Append-only audit trail (Phase 4). Written both server-side (mailbox
-    // API routes, Admin SDK) and client-side (campaign/template actions).
+    // API routes, Admin SDK) and client-side (campaign/template actions, and
+    // any staff member editing a client/booking).
     match /audit_logs/{id} {
-      allow read: if isAdmin();
-      allow create: if canUseEmail();
+      // Managers and agents need to read the client Change Log tab.
+      allow read: if isAdminOrManager() || isAgent();
+      // Any signed-in staff can append — employees updating client fields must
+      // also be able to log the change. Entries are append-only (no update/delete).
+      allow create: if isSignedIn();
       allow update, delete: if false;
     }
 
@@ -322,8 +353,9 @@ service cloud.firestore {
     }
 
     match /invoices/{id} {
-      allow read: if isAdminOrManager() || isFinance();
-      allow write: if isAdmin();
+      allow read: if isAdminOrManager() || isFinance() || isAgent();
+      allow create, update: if isAdminOrManager() || isAgent();
+      allow delete: if isAdmin();
     }
 
     // -------------------------------------------------------------------------
@@ -463,6 +495,12 @@ service cloud.firestore {
     match /holidays/{id} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
+    }
+
+    // Global app settings (itinerary theme, etc.) — read by all staff, write by admin/manager.
+    match /settings/{id} {
+      allow read: if isSignedIn();
+      allow write: if isAdminOrManager();
     }
   }
 }

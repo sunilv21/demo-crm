@@ -17,9 +17,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Loader2 } from 'lucide-react';
-import type { WhatsAppTemplate } from '@/lib/types';
-import { useUser } from '@/firebase';
-import { serverTimestamp } from 'firebase/firestore';
+import type { WhatsAppTemplate, WhatsAppSnippet } from '@/lib/types';
+import { useUser, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { collection, orderBy, query, serverTimestamp } from 'firebase/firestore';
 
 // Mirrors src/components/forms/email-template-form.tsx — only
 // {{customer_name}} is supported (see src/lib/whatsapp-template.ts), so no
@@ -40,6 +40,15 @@ interface WhatsAppTemplateFormProps {
 
 export function WhatsAppTemplateForm({ onSubmit, onCancel, template, isSubmitting = false }: WhatsAppTemplateFormProps) {
   const { user } = useUser();
+  const firestore = useFirestore();
+
+  const snippetsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'whatsapp_snippets'), orderBy('createdAt', 'asc'));
+  }, [firestore]);
+  const { data: snippets } = useCollection<WhatsAppSnippet>(snippetsQuery);
+  const greetings = (snippets ?? []).filter((s) => s.type === 'greeting');
+  const closings = (snippets ?? []).filter((s) => s.type === 'closing');
 
   const form = useForm<WhatsAppTemplateFormValues>({
     resolver: zodResolver(formSchema),
@@ -91,9 +100,55 @@ export function WhatsAppTemplateForm({ onSubmit, onCancel, template, isSubmittin
           render={({ field }) => (
             <FormItem>
               <FormLabel>Message *</FormLabel>
+
+              {/* Greeting snippets */}
+              {greetings.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Add Greeting</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {greetings.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => {
+                          const current = field.value || '';
+                          field.onChange(current ? `${g.text}\n\n${current}` : `${g.text}\n\n`);
+                        }}
+                        className="rounded-full border border-input bg-background px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      >
+                        + {g.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <FormControl>
                 <Textarea rows={8} placeholder="Hi {{customer_name}}, ..." {...field} />
               </FormControl>
+
+              {/* Closing snippets */}
+              {closings.length > 0 && (
+                <div className="space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Add Closing</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {closings.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => {
+                          const current = field.value || '';
+                          field.onChange(current ? `${current}\n\n${c.text}` : c.text);
+                        }}
+                        className="rounded-full border border-input bg-background px-2.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                      >
+                        + {c.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <p className="text-xs text-muted-foreground">Available variable: {'{{customer_name}}'}</p>
               <FormMessage />
             </FormItem>

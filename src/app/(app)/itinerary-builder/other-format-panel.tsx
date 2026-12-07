@@ -11,6 +11,8 @@
 
 import { useCallback, useMemo, useState, type ReactNode, type SetStateAction } from 'react';
 import { usePersistedState } from '@/hooks/use-persisted-state';
+import { useDefaultCompanyProfile } from '@/hooks/use-default-company-profile';
+import { useDefaultItineraryTheme } from '@/hooks/use-default-itinerary-theme';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,8 +23,9 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import {
   Loader2, Wand2, Download, FileDown, Plus, Trash2, Check, X,
   ArrowRightLeft, BedDouble, Landmark, Compass, Circle, PlusCircle, Utensils, Plane, Info,
-  Hotel, MapPinned, CalendarRange, Wallet, Building2, ClipboardList, StickyNote,
+  Hotel, MapPinned, CalendarRange, Wallet, Building2, ClipboardList, StickyNote, Percent,
   MapPin, Users, CalendarDays, Clock, Star, ClipboardCheck, Hash, Globe, Image as ImageIcon,
+  Palette,
 } from 'lucide-react';
 import { extractOtherFormatItinerarySection, type ExtractionProvider } from '@/app/actions/itinerary-format';
 import { generateOtherFormatDocx } from '@/app/actions/itinerary-docx';
@@ -37,7 +40,7 @@ import {
   OF_DAY_ITEM_LABELS,
   OF_SECTION_KEYS,
   OF_SECTION_LABELS,
-  AGENCY,
+  DEFAULT_ITINERARY_THEME,
   type OFCurrencyCode,
   type OFItinerary,
   type OFSectionKey,
@@ -62,7 +65,8 @@ export function OtherFormatPanel({ template }: { template: OFTemplate }) {
   // navigating to another page and back, or a refresh, doesn't lose an
   // extracted/edited itinerary and doesn't force burning another AI call
   // just to get back to where the agent left off.
-  const emptyData = useMemo(() => emptyOtherFormatItinerary(), []);
+  const globalTheme = useDefaultItineraryTheme();
+  const emptyData = useMemo(() => ({ ...emptyOtherFormatItinerary(), theme: { ...globalTheme } }), [globalTheme]);
   const [rawData, setRawData, clearPersistedData] = usePersistedState<OFItinerary>('unfoldmaps:itinerary-other-format:data', emptyData);
   // Older localStorage saves predate fields added since (e.g. `flights`) and
   // won't have them — usePersistedState overwrites state wholesale from raw
@@ -431,6 +435,34 @@ export function OtherFormatPanel({ template }: { template: OFTemplate }) {
               </AccordionContent>
             </AccordionItem>
 
+            <AccordionItem value="tcs" className="border rounded-md px-3">
+              <AccordionTrigger className="text-sm font-semibold">
+                TCS (Tax Collected at Source){data.tcs?.rate ? ` — ${data.tcs.rate}` : ''}
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-3 pb-1">
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground">TCS Rate</label>
+                    <input
+                      className="w-full rounded-md border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                      placeholder="e.g. 5% or 20%"
+                      value={data.tcs?.rate ?? ''}
+                      onChange={(e) => setData((d) => ({ ...d, tcs: { ...d.tcs, rate: e.target.value } }))}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-muted-foreground">Notes / Conditions</label>
+                    <textarea
+                      className="w-full rounded-md border bg-background px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring min-h-[80px] resize-y"
+                      placeholder="e.g. TCS @ 5% applicable on package cost. PAN mandatory. Exempt if total package cost ≤ ₹7,00,000 per person."
+                      value={data.tcs?.notes ?? ''}
+                      onChange={(e) => setData((d) => ({ ...d, tcs: { ...d.tcs, notes: e.target.value } }))}
+                    />
+                  </div>
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+
             <AccordionItem value="notes" className="border rounded-md px-3">
               <AccordionTrigger className="text-sm font-semibold">Important Notes ({data.notes.length})</AccordionTrigger>
               <AccordionContent>
@@ -456,6 +488,51 @@ export function OtherFormatPanel({ template }: { template: OFTemplate }) {
                   options={data.hotelOptions}
                   onChange={(hotelDifferences) => setData((d) => ({ ...d, hotelDifferences }))}
                 />
+              </AccordionContent>
+            </AccordionItem>
+
+            <AccordionItem value="theme" className="border rounded-md px-3">
+              <AccordionTrigger className="text-sm font-semibold">
+                <span className="flex items-center gap-2">
+                  <Palette className="h-4 w-4 text-muted-foreground" />
+                  Theme Colors
+                </span>
+              </AccordionTrigger>
+              <AccordionContent>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { key: 'primary' as const, label: 'Primary', hint: 'Headers & banners' },
+                    { key: 'accent' as const, label: 'Accent', hint: 'Icons & highlights' },
+                    { key: 'dark' as const, label: 'Dark', hint: 'Branded template' },
+                  ].map(({ key, label, hint }) => (
+                    <div key={key} className="space-y-1">
+                      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={(data.theme ?? DEFAULT_ITINERARY_THEME)[key]}
+                          onChange={(e) => setData((d) => ({ ...d, theme: { ...(d.theme ?? DEFAULT_ITINERARY_THEME), [key]: e.target.value } }))}
+                          className="h-8 w-10 cursor-pointer rounded border border-input p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={(data.theme ?? DEFAULT_ITINERARY_THEME)[key]}
+                          onChange={(e) => setData((d) => ({ ...d, theme: { ...(d.theme ?? DEFAULT_ITINERARY_THEME), [key]: e.target.value } }))}
+                          className="h-8 flex-1 rounded border border-input bg-background px-2 font-mono text-xs"
+                          maxLength={7}
+                        />
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{hint}</p>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="mt-3 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                  onClick={() => setData((d) => ({ ...d, theme: { ...DEFAULT_ITINERARY_THEME } }))}
+                >
+                  Reset to defaults
+                </button>
               </AccordionContent>
             </AccordionItem>
           </Accordion>
@@ -1058,31 +1135,36 @@ function HotelDifferencesEditor({
 // ============================================================================
 
 function OtherFormatPreview({ data }: { data: OFItinerary }) {
+  const company = useDefaultCompanyProfile();
+  const theme = { ...DEFAULT_ITINERARY_THEME, ...(data.theme ?? {}) };
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
   const money = (v: string) => formatOfMoney(v, data.currency);
 
   return (
-    <div className="of-prev bg-white text-[#222] rounded-lg shadow-sm border p-6 space-y-5 text-sm">
+    <div
+      className="of-prev bg-white text-[#222] rounded-lg shadow-sm border p-6 space-y-5 text-sm"
+      style={{ '--of-primary': theme.primary, '--of-accent': theme.accent } as React.CSSProperties}
+    >
       <style jsx>{`
         .of-prev h1, .of-prev h2, .of-prev h3 { font-family: Georgia, 'Times New Roman', serif; }
-        .of-h { color: #01A5A6; }
-        .of-gold { color: #F49E09; }
-        .of-banner { background: #01A5A6; color: #fff; padding: 6px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; }
+        .of-h { color: var(--of-primary); }
+        .of-gold { color: var(--of-accent); }
+        .of-banner { background: var(--of-primary); color: #fff; padding: 6px 10px; border-radius: 4px; font-weight: 700; font-size: 12px; }
         .of-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .of-table th { background: #01A5A6; color: #fff; text-align: left; padding: 5px 8px; font-size: 11px; }
+        .of-table th { background: var(--of-primary); color: #fff; text-align: left; padding: 5px 8px; font-size: 11px; }
         .of-table td { padding: 5px 8px; border-bottom: 1px solid #e5e7eb; }
         .of-table tr:nth-child(even) td { background: #E8F7F7; }
         .of-day { border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden; margin-bottom: 10px; }
-        .of-day-head { background: #01A5A6; color: #fff; padding: 6px 10px; font-size: 13px; font-weight: 700; }
+        .of-day-head { background: var(--of-primary); color: #fff; padding: 6px 10px; font-size: 13px; font-weight: 700; }
         .of-day-item { padding: 5px 10px; border-top: 1px solid #eef2f7; font-size: 12px; }
-        .of-letterhead { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 3px solid #F49E09; }
-        .of-letterhead-divider { width: 3px; align-self: stretch; background: #01A5A6; border-radius: 2px; }
-        .of-letterhead-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 30px; color: #01A5A6; line-height: 1.15; }
+        .of-letterhead { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 3px solid var(--of-accent); }
+        .of-letterhead-divider { width: 3px; align-self: stretch; background: var(--of-primary); border-radius: 2px; }
+        .of-letterhead-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 30px; color: var(--of-primary); line-height: 1.15; }
         .of-letterhead-addr { font-weight: 700; font-size: 12px; color: #333; margin-top: 2px; }
         .of-letterhead-contact { font-size: 11px; margin-top: 2px; }
-        .of-letterhead-contact a { color: #01A5A6; font-weight: 700; text-decoration: underline; }
+        .of-letterhead-contact a { color: var(--of-primary); font-weight: 700; text-decoration: underline; }
       `}</style>
 
       {/* Mirrors the letterhead banner build_itinerary_skytours.js-style docx
@@ -1094,18 +1176,18 @@ function OtherFormatPreview({ data }: { data: OFItinerary }) {
         <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
-          <div className="of-letterhead-name">{AGENCY.name}</div>
-          <div className="of-letterhead-addr">{AGENCY.address}</div>
+          <div className="of-letterhead-name">{company.name}</div>
+          <div className="of-letterhead-addr">{company.address}</div>
           <div className="of-letterhead-contact">
-            <a href={`mailto:${AGENCY.email}`}>{AGENCY.email}</a>
-            {AGENCY.phones.map((ph) => (
+            <a href={`mailto:${company.email}`}>{company.email}</a>
+            {company.phones.map((ph) => (
               <span key={ph}> &nbsp;|&nbsp; <span className="font-semibold">{ph}</span></span>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="text-center border-b-2 pb-2" style={{ borderColor: '#01A5A6' }}>
+      <div className="text-center border-b-2 pb-2" style={{ borderColor: theme.primary }}>
         <h1 className="of-h text-xl font-bold">{data.meta.title || 'Untitled Trip'}</h1>
         {destList.length > 0 && (
           <div className="text-sm mt-1">{destList.join(' · ')}</div>
@@ -1242,6 +1324,17 @@ function OtherFormatPreview({ data }: { data: OFItinerary }) {
         </div>
       )}
 
+      {(data.tcs?.rate || data.tcs?.notes) && (
+        <div>
+          <div className="of-h font-bold text-xs uppercase tracking-wide mb-2">
+            TCS (Tax Collected at Source){data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}
+          </div>
+          {data.tcs.notes && (
+            <p className="text-xs text-muted-foreground whitespace-pre-line">{data.tcs.notes}</p>
+          )}
+        </div>
+      )}
+
       {data.notes.length > 0 && (
         <div>
           <div className="of-h font-bold text-xs uppercase tracking-wide mb-2">Important Notes</div>
@@ -1307,7 +1400,7 @@ function OtherFormatPreview({ data }: { data: OFItinerary }) {
       )}
 
       <div className="text-center text-xs italic text-muted-foreground pt-3 border-t">
-        This quotation has been prepared by {AGENCY.name}. For queries, contact {AGENCY.email}
+        This quotation has been prepared by {company.name}. For queries, contact {company.email}
       </div>
     </div>
   );
@@ -1367,22 +1460,27 @@ function OfmSectionHeading({ icon: Icon, color = '#01A5A6', children }: { icon: 
 }
 
 function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
+  const company = useDefaultCompanyProfile();
+  const theme = { ...DEFAULT_ITINERARY_THEME, ...(data.theme ?? {}) };
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
   const money = (v: string) => formatOfMoney(v, data.currency);
 
   return (
-    <div className="ofm bg-white text-[#222] rounded-lg shadow-sm border overflow-hidden text-sm">
+    <div
+      className="ofm bg-white text-[#222] rounded-lg shadow-sm border overflow-hidden text-sm"
+      style={{ '--of-primary': theme.primary, '--of-accent': theme.accent } as React.CSSProperties}
+    >
       <style jsx>{`
         .ofm h1, .ofm h2, .ofm h3 { font-family: Georgia, 'Times New Roman', serif; }
-        .ofm-h { color: #01A5A6; }
+        .ofm-h { color: var(--of-primary); }
         .ofm-body { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
         .ofm-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
         .ofm-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; }
         .ofm-day-card { border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-        .ofm-day-head { background: linear-gradient(135deg, #01A5A6, #018c8d); padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
-        .ofm-day-badge { width: 32px; height: 32px; border-radius: 999px; background: #fff; color: #01A5A6; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+        .ofm-day-head { background: var(--of-primary); padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+        .ofm-day-badge { width: 32px; height: 32px; border-radius: 999px; background: #fff; color: var(--of-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
         .ofm-day-body { padding: 10px 12px; background: #fff; }
         .ofm-item-row:nth-child(even) { background: #f8fafc; border-radius: 6px; }
         .ofm-item-icon { width: 26px; height: 26px; border-radius: 999px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -1390,29 +1488,29 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
         .ofm-table th { text-align: left; padding: 6px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; border-bottom: 2px solid #e2e8f0; background: #f8fafc; }
         .ofm-table td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; }
         .ofm-table tbody tr:nth-child(even) td { background: #f8fafc; }
-        .of-letterhead { display: flex; align-items: center; gap: 14px; padding: 18px 24px; background: radial-gradient(circle at top left, rgba(1,165,166,0.06), transparent 65%); border-bottom: 3px solid #F49E09; }
-        .of-letterhead-divider { width: 3px; align-self: stretch; background: #01A5A6; border-radius: 2px; }
-        .of-letterhead-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 30px; color: #01A5A6; line-height: 1.15; }
+        .of-letterhead { display: flex; align-items: center; gap: 14px; padding: 18px 24px; background: #fff; border-bottom: 3px solid var(--of-accent); }
+        .of-letterhead-divider { width: 3px; align-self: stretch; background: var(--of-primary); border-radius: 2px; }
+        .of-letterhead-name { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 30px; color: var(--of-primary); line-height: 1.15; }
         .of-letterhead-addr { font-weight: 700; font-size: 12px; color: #333; margin-top: 2px; }
         .of-letterhead-contact { font-size: 11px; margin-top: 2px; }
-        .of-letterhead-contact a { color: #01A5A6; font-weight: 700; text-decoration: underline; }
+        .of-letterhead-contact a { color: var(--of-primary); font-weight: 700; text-decoration: underline; }
       `}</style>
 
       {/* Same letterhead as the classic layout — brand identity stays fixed
           across both templates. A soft navy radial wash behind it (and the
           gold top-to-bottom accent bar below) is what separates "modern"
           from a flat white page without touching the brand colors. */}
-      <div className="h-1" style={{ background: 'linear-gradient(90deg, #01A5A6, #F49E09)' }} />
+      <div className="h-1" style={{ background: `linear-gradient(90deg, ${theme.primary}, ${theme.accent})` }} />
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
-          <div className="of-letterhead-name">{AGENCY.name}</div>
-          <div className="of-letterhead-addr">{AGENCY.address}</div>
+          <div className="of-letterhead-name">{company.name}</div>
+          <div className="of-letterhead-addr">{company.address}</div>
           <div className="of-letterhead-contact">
-            <a href={`mailto:${AGENCY.email}`}>{AGENCY.email}</a>
-            {AGENCY.phones.map((ph) => (
+            <a href={`mailto:${company.email}`}>{company.email}</a>
+            {company.phones.map((ph) => (
               <span key={ph}> &nbsp;|&nbsp; <span className="font-semibold">{ph}</span></span>
             ))}
           </div>
@@ -1420,22 +1518,18 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
       </div>
 
       <div className="ofm-body">
-        {/* Title card — radial tint + a blue top/bottom frame (matches the
-            PDF export's title block) gives it a "hero" feel instead of
-            reading as just another card. */}
         <div
           className="ofm-card text-center"
           style={{
-            background: 'radial-gradient(circle at top, rgba(1,165,166,0.06), transparent 70%)',
-            borderTop: '3px solid #01A5A6',
-            borderBottom: '3px solid #01A5A6',
+            borderTop: `3px solid ${theme.primary}`,
+            borderBottom: `3px solid ${theme.primary}`,
           }}
         >
           <h1 className="ofm-h text-xl font-bold">{data.meta.title || 'Untitled Trip'}</h1>
           {destList.length > 0 && (
             <div className="flex flex-wrap justify-center gap-1.5 mt-2">
               {destList.map((d) => (
-                <span key={d} className="ofm-chip" style={{ background: '#E8F7F7', color: '#01A5A6' }}>{d}</span>
+                <span key={d} className="ofm-chip" style={{ background: `${theme.primary}18`, color: theme.primary }}>{d}</span>
               ))}
             </div>
           )}
@@ -1449,12 +1543,12 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 
         {data.tripSummary.length > 0 && (
           <div className="ofm-card">
-            <OfmSectionHeading icon={ClipboardList}>Trip Summary</OfmSectionHeading>
+            <OfmSectionHeading icon={ClipboardList} color={theme.primary}>Trip Summary</OfmSectionHeading>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1">
               {data.tripSummary.map((r) => (
                 <div key={r.id} className="flex justify-between gap-2 text-xs py-0.5 border-b border-dashed border-slate-100">
                   <span className="text-muted-foreground">{r.label}</span>
-                  <span className={r.emphasis ? 'font-bold' : 'font-medium'} style={r.emphasis ? { color: '#F49E09' } : undefined}>{r.value}</span>
+                  <span className={r.emphasis ? 'font-bold' : 'font-medium'} style={r.emphasis ? { color: theme.accent } : undefined}>{r.value}</span>
                 </div>
               ))}
             </div>
@@ -1474,9 +1568,9 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
                     <div
                       key={opt.id}
                       className="ofm-card flex-1 min-w-[220px]"
-                      style={{ borderTop: `3px solid ${i % 2 === 0 ? '#01A5A6' : '#01A5A6'}` }}
+                      style={{ borderTop: `3px solid ${theme.primary}` }}
                     >
-                      <div className="ofm-chip mb-2" style={{ background: i % 2 === 0 ? '#01A5A6' : '#01A5A6', color: '#fff' }}>
+                      <div className="ofm-chip mb-2" style={{ background: theme.primary, color: '#fff' }}>
                         {opt.label.toUpperCase()}
                       </div>
                       <ul className="space-y-2">
@@ -1484,7 +1578,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
                           <li key={h.id} className="text-xs">
                             <div className="font-semibold flex items-center gap-1">
                               {h.hotel}
-                              <span style={{ color: '#F49E09' }}>{'★'.repeat(h.stars)}</span>
+                              <span style={{ color: theme.accent }}>{'★'.repeat(h.stars)}</span>
                             </div>
                             <div className="text-muted-foreground">
                               {[h.city, h.room, h.nights ? `${h.nights}N` : ''].filter(Boolean).join(' · ')}
@@ -1501,7 +1595,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 
         {data.flights.length > 0 && (
           <div className="ofm-card">
-            <OfmSectionHeading icon={Plane} color="#01A5A6">Flights</OfmSectionHeading>
+            <OfmSectionHeading icon={Plane} color={theme.primary}>Flights</OfmSectionHeading>
             <table className="ofm-table">
               <thead>
                 <tr><th>Airline</th><th>Flight No.</th><th>From</th><th>To</th><th>Departure</th><th>Arrival</th><th>Class</th><th>Baggage</th></tr>
@@ -1526,7 +1620,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 
         {data.tours.length > 0 && (
           <div className="ofm-card">
-            <OfmSectionHeading icon={MapPinned} color="#F49E09">Tours &amp; Transfers</OfmSectionHeading>
+            <OfmSectionHeading icon={MapPinned} color={theme.accent}>Tours &amp; Transfers</OfmSectionHeading>
             <table className="ofm-table">
               <thead><tr><th>Tour / Transfer</th><th>Basis</th><th>Details</th></tr></thead>
               <tbody>
@@ -1540,7 +1634,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 
         {data.days.length > 0 && (
           <div>
-            <OfmSectionHeading icon={CalendarRange}>Day-Wise Itinerary</OfmSectionHeading>
+            <OfmSectionHeading icon={CalendarRange} color={theme.primary}>Day-Wise Itinerary</OfmSectionHeading>
             {data.days.map((day) => (
               <div key={day.id} className="ofm-day-card">
                 <div className="ofm-day-head">
@@ -1555,10 +1649,10 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
                 <div className="ofm-day-body space-y-0.5">
                   {day.items.map((item) => {
                     const Icon = DAY_ITEM_ICON[item.type];
-                    const accent = DAY_ITEM_ACCENT[item.type];
+                    const itemAccent = (item.type === 'optional' || item.type === 'meals') ? theme.accent : (item.type === 'plain' || item.type === 'note') ? '#94a3b8' : theme.primary;
                     return (
                       <div key={item.id} className="ofm-item-row flex items-start gap-2 px-1.5 py-1">
-                        <span className="ofm-item-icon" style={{ background: `${accent}1a`, color: accent }}>
+                        <span className="ofm-item-icon" style={{ background: `${itemAccent}1a`, color: itemAccent }}>
                           <Icon className="h-3.5 w-3.5" />
                         </span>
                         <div className="text-xs pt-0.5">
@@ -1591,13 +1685,24 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
           </div>
         )}
 
+        {(data.tcs?.rate || data.tcs?.notes) && (
+          <div className="ofm-card">
+            <OfmSectionHeading icon={Percent} color={theme.primary}>
+              TCS (Tax Collected at Source){data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}
+            </OfmSectionHeading>
+            {data.tcs.notes && (
+              <p className="text-xs text-muted-foreground whitespace-pre-line">{data.tcs.notes}</p>
+            )}
+          </div>
+        )}
+
         {data.notes.length > 0 && (
-          <div className="ofm-card" style={{ background: 'linear-gradient(180deg, rgba(200,134,42,0.05), transparent 45%)' }}>
-            <OfmSectionHeading icon={StickyNote} color="#F49E09">Important Notes</OfmSectionHeading>
+          <div className="ofm-card">
+            <OfmSectionHeading icon={StickyNote} color={theme.accent}>Important Notes</OfmSectionHeading>
             <div className="space-y-2">
               {data.notes.map((n) => (
                 <div key={n.id} className="flex gap-2 text-xs">
-                  <span className="flex-shrink-0 font-semibold whitespace-nowrap" style={{ color: '#01A5A6' }}>{n.label}:</span>
+                  <span className="flex-shrink-0 font-semibold whitespace-nowrap" style={{ color: theme.primary }}>{n.label}:</span>
                   <span className="text-muted-foreground pt-0.5">{n.text}</span>
                 </div>
               ))}
@@ -1610,7 +1715,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
             <div className="flex items-center gap-2 mb-3">
               <span
                 className="flex-shrink-0 rounded-md flex items-center justify-center"
-                style={{ width: 24, height: 24, background: '#F49E091f', color: '#F49E09' }}
+                style={{ width: 24, height: 24, background: `${theme.accent}1f`, color: theme.accent }}
               >
                 <Wallet className="h-3.5 w-3.5" />
               </span>
@@ -1627,7 +1732,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
             <div className="flex flex-wrap gap-3">
               {options.map((o) => (
                 <div key={o.id} className="flex-1 min-w-[160px] rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
-                  <div className="px-3 py-2 text-center text-xs font-bold ofm-h" style={{ background: '#E8F7F7' }}>
+                  <div className="px-3 py-2 text-center text-xs font-bold ofm-h" style={{ background: `${theme.primary}18` }}>
                     {o.label}
                   </div>
                   {o.perPerson && (
@@ -1636,9 +1741,9 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
                       <div className="text-base font-semibold mt-0.5">{money(o.perPerson)}</div>
                     </div>
                   )}
-                  <div className="px-3 py-3 text-center" style={{ background: 'linear-gradient(180deg, #fdf5e0, #fbecc8)' }}>
-                    <div className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: '#F49E09' }}>Total Package Cost</div>
-                    <div className="text-2xl font-extrabold mt-0.5 tracking-tight" style={{ color: '#F49E09' }}>{money(o.total)}</div>
+                  <div className="px-3 py-3 text-center" style={{ background: `${theme.accent}22` }}>
+                    <div className="text-[10px] uppercase tracking-wide font-semibold" style={{ color: theme.accent }}>Total Package Cost</div>
+                    <div className="text-2xl font-extrabold mt-0.5 tracking-tight" style={{ color: theme.accent }}>{money(o.total)}</div>
                   </div>
                 </div>
               ))}
@@ -1649,7 +1754,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 
         {data.hotelDifferences.length > 0 && (
           <div className="ofm-card">
-            <OfmSectionHeading icon={Building2} color="#01A5A6">Hotel Differences Between Options</OfmSectionHeading>
+            <OfmSectionHeading icon={Building2} color={theme.primary}>Hotel Differences Between Options</OfmSectionHeading>
             <table className="ofm-table">
               <thead>
                 <tr>
@@ -1662,7 +1767,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
                   <tr key={r.id}>
                     <td className="font-medium">{r.city}</td>
                     {options.map((o, idx) => (
-                      <td key={o.id} className="font-semibold" style={{ color: '#01A5A6' }}>{(r.values || [])[idx] || ''}</td>
+                      <td key={o.id} className="font-semibold" style={{ color: theme.primary }}>{(r.values || [])[idx] || ''}</td>
                     ))}
                   </tr>
                 ))}
@@ -1672,7 +1777,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
         )}
 
         <div className="text-center text-xs italic text-muted-foreground pt-3 border-t">
-          This quotation has been prepared by {AGENCY.name}. For queries, contact {AGENCY.email}
+          This quotation has been prepared by {company.name}. For queries, contact {company.email}
         </div>
       </div>
     </div>
@@ -1691,10 +1796,10 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
 // place the reference mockup shows a real photograph is a navy/blue
 // gradient panel with a faint image glyph instead, not a fabricated image.
 // ============================================================================
-const BRAND_NAVY = '#13305c';
-const BRAND_NAVY_DEEP = '#0b2347';
-const BRAND_BLUE_LIGHT = '#2f6fb3';
-const BRAND_GOLD = '#F49E09';
+const DEFAULT_BRAND_NAVY = '#13305c';
+const DEFAULT_BRAND_NAVY_DEEP = '#0b2347';
+const DEFAULT_BRAND_BLUE_LIGHT = '#2f6fb3';
+const DEFAULT_BRAND_GOLD = '#F49E09';
 
 // Stands in for a real photograph everywhere the mockup has one (hotel
 // rooms, destination shots, the cover collage) — a real uploaded photo when
@@ -1720,7 +1825,7 @@ function PhotoBlock({ label, className = '', src }: { label?: string; className?
   return (
     <div
       className={`relative overflow-hidden flex items-center justify-center ${className}`}
-      style={{ background: `linear-gradient(135deg, ${BRAND_NAVY} 0%, ${BRAND_NAVY_DEEP} 55%, ${BRAND_BLUE_LIGHT} 150%)` }}
+      style={{ background: `linear-gradient(135deg, ${DEFAULT_BRAND_NAVY} 0%, ${DEFAULT_BRAND_NAVY_DEEP} 55%, ${DEFAULT_BRAND_BLUE_LIGHT} 150%)` }}
     >
       <ImageIcon className="h-6 w-6 text-white/30" />
       {label && (
@@ -1746,6 +1851,11 @@ function iconForSummaryLabel(label: string): typeof Circle {
 }
 
 function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
+  const company = useDefaultCompanyProfile();
+  const BRAND_NAVY = data.theme?.dark || DEFAULT_BRAND_NAVY;
+  const BRAND_NAVY_DEEP = DEFAULT_BRAND_NAVY_DEEP;
+  const BRAND_BLUE_LIGHT = DEFAULT_BRAND_BLUE_LIGHT;
+  const BRAND_GOLD = data.theme?.accent || DEFAULT_BRAND_GOLD;
   const destList = data.meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
   const options = data.hotelOptions;
   const hasCost = options.some((o) => o.perPerson || o.total);
@@ -1792,11 +1902,11 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
         <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={115} height={64} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
-          <div className="of-letterhead-name">{AGENCY.name}</div>
-          <div className="of-letterhead-addr">{AGENCY.address}</div>
+          <div className="of-letterhead-name">{company.name}</div>
+          <div className="of-letterhead-addr">{company.address}</div>
           <div className="of-letterhead-contact">
-            <a href={`mailto:${AGENCY.email}`}>{AGENCY.email}</a>
-            {AGENCY.phones.map((ph) => (
+            <a href={`mailto:${company.email}`}>{company.email}</a>
+            {company.phones.map((ph) => (
               <span key={ph}> &nbsp;|&nbsp; <span className="font-semibold">{ph}</span></span>
             ))}
           </div>
@@ -2095,6 +2205,21 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
         </div>
       )}
 
+      {/* ---------------- TCS ---------------- */}
+      {(data.tcs?.rate || data.tcs?.notes) && (
+        <div className="ofb-section">
+          <div className="ofb-head">
+            <span className="ofb-head-bar" />
+            <h2 className="text-sm font-extrabold uppercase tracking-wide" style={{ color: BRAND_NAVY }}>
+              TCS (Tax Collected at Source){data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}
+            </h2>
+          </div>
+          {data.tcs.notes && (
+            <p className="text-xs text-muted-foreground whitespace-pre-line mt-2">{data.tcs.notes}</p>
+          )}
+        </div>
+      )}
+
       {/* ---------------- Important notes ---------------- */}
       {data.notes.length > 0 && (
         <div className="ofb-section">
@@ -2152,7 +2277,7 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
         />
         <div className="italic text-sm" style={{ fontFamily: 'Georgia, serif' }}>Because every journey deserves to be extraordinary.</div>
         <div className="text-xs mt-2 flex items-center justify-center gap-1.5">
-          <Globe className="h-3.5 w-3.5" /> unfoldmaps.com &nbsp;|&nbsp; {AGENCY.email} &nbsp;|&nbsp; {AGENCY.phones[0]}
+          <Globe className="h-3.5 w-3.5" /> unfoldmaps.com &nbsp;|&nbsp; {company.email} &nbsp;|&nbsp; {company.phones[0]}
         </div>
       </div>
     </div>

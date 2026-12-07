@@ -11,7 +11,7 @@ import { adminDb } from '@/lib/firebase-admin';
 import { decryptSecret } from '@/lib/mailbox-crypto';
 import { buildSmtpTransport } from '@/lib/mail-transport';
 import { renderTemplate } from '@/lib/email-template';
-import { COMPANY } from '@/lib/company';
+import { getDefaultCompanyProfile } from '@/lib/company-profile-server';
 import type { Campaign, CampaignRecipient, Mailbox } from '@/lib/types';
 
 const RETRY_BACKOFF_MINUTES = [2, 5, 10]; // indexed by (attempts - 1)
@@ -58,6 +58,8 @@ export async function processCampaignBatch(campaignId: string, batchSize = 20): 
 
   if (due.length === 0) return { processed: 0, sent: 0, failed: 0 };
 
+  const companyProfile = await getDefaultCompanyProfile();
+
   const password = decryptSecret({
     ciphertext: mailbox.passwordCiphertext,
     iv: mailbox.passwordIv,
@@ -72,7 +74,7 @@ export async function processCampaignBatch(campaignId: string, batchSize = 20): 
     const recipientRef = db.doc(`campaign_recipients/${recipient.id}`);
     await recipientRef.update({ status: 'processing' });
 
-    const vars = { customer_name: recipient.name, company: COMPANY.name };
+    const vars = { customer_name: recipient.name, company: companyProfile.name };
     const subject = renderTemplate(campaign.subject, vars);
     const html = renderTemplate(campaign.bodyHtml, vars) + unsubscribeFooter(recipient.unsubscribeToken);
 

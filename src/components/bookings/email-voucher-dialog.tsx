@@ -20,7 +20,7 @@ import { collection, query, where, orderBy } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { sendEmail } from '@/lib/mailbox-client';
 import { renderTemplate } from '@/lib/email-template';
-import { COMPANY } from '@/lib/company';
+import { useDefaultCompanyProfile } from '@/hooks/use-default-company-profile';
 
 interface EmailVoucherDialogProps {
   booking: Booking;
@@ -36,6 +36,7 @@ export function EmailVoucherDialog({ booking, client, attachment, open, onOpenCh
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const company = useDefaultCompanyProfile();
   const [to, setTo] = useState('');
   const [mailboxId, setMailboxId] = useState('');
   const [templateId, setTemplateId] = useState('none');
@@ -62,9 +63,9 @@ export function EmailVoucherDialog({ booking, client, attachment, open, onOpenCh
       destination: booking.destination || '',
       start_date: booking.startDate || '',
       end_date: booking.endDate || '',
-      company: COMPANY.name,
+      company: company.name,
     }),
-    [client, booking]
+    [client, booking, company]
   );
 
   // Reset per-booking fields each time the dialog is opened for a booking.

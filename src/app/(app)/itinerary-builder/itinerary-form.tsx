@@ -2,6 +2,7 @@
 
 import { useFormStatus } from 'react-dom';
 import { useActionState, useEffect, useRef, useState } from 'react';
+import { useDefaultCompanyProfile } from '@/hooks/use-default-company-profile';
 import Image from 'next/image';
 import { getItinerary } from '@/app/actions/itinerary';
 import { usePersistedState } from '@/hooks/use-persisted-state';
@@ -474,6 +475,7 @@ function ItineraryDocument({
 // tri-colour accent strip — replicates the visa-checklist brochure header so
 // every page in the itinerary uses the same corporate identity.
 function BrandStrip() {
+  const company = useDefaultCompanyProfile();
   return (
     <>
       <div className="itin-bandhead">
@@ -481,7 +483,7 @@ function BrandStrip() {
           <div className="itin-bandhead-logo">
             <Image
               src="/Unfoldmaps-logo.png"
-              alt="Unfold Maps"
+              alt={company.name}
               width={120}
               height={67}
               className="object-contain"
@@ -489,10 +491,10 @@ function BrandStrip() {
             />
           </div>
           <div className="itin-bandhead-info">
-            <div className="itin-bandhead-brand">UNFOLD MAPS</div>
-            <div className="itin-bandhead-tag">Your Trusted Travel Partner | unfoldmaps.com</div>
+            <div className="itin-bandhead-brand">{company.name.toUpperCase()}</div>
+            <div className="itin-bandhead-tag">Your Trusted Travel Partner | {company.web}</div>
             <div className="itin-bandhead-addr">
-              2nd Floor, Orbit Mall, Near C-21 Mall, Indore, Madhya Pradesh - 452010, India
+              {company.address}
             </div>
           </div>
         </div>
@@ -521,6 +523,7 @@ function PageFooter({
   totalPages: number;
   reference: string;
 }) {
+  const company = useDefaultCompanyProfile();
   return (
     <div className="itin-footer">
       <div className="itin-footer-accent" aria-hidden="true">
@@ -531,8 +534,8 @@ function PageFooter({
       <div className="itin-footer-inner">
         <div className="itin-footer-row">
           <div className="itin-footer-brand">
-            <strong>Unfold Maps</strong>
-            &nbsp;&nbsp;|&nbsp;&nbsp;unfoldmaps.com
+            <strong>{company.name}</strong>
+            &nbsp;&nbsp;|&nbsp;&nbsp;{company.web}
           </div>
           <div className="itin-footer-page">
             {reference ? (
@@ -542,8 +545,7 @@ function PageFooter({
           </div>
         </div>
         <div className="itin-footer-contacts">
-          Phone: +91 8827 222177 &nbsp;|&nbsp; WhatsApp: +91 8827 581621 &nbsp;|&nbsp; Email:
-          info@unfoldmaps.com
+          {company.phones.join(' | ')} &nbsp;|&nbsp; Email: {company.email}
         </div>
         <div className="itin-footer-disclaimer">
           This is an indicative travel itinerary. Final inclusions, hotels and pricing are subject

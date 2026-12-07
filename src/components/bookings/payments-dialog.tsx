@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { logAuditClient } from '@/lib/audit-log-client';
 import { useToast } from '@/hooks/use-toast';
 import type { Booking, Client, Payment, PaymentMode } from '@/lib/types';
 import { bookingPaid, formatINR, PAYMENT_MODE_LABELS } from '@/lib/utils';
 import { ledgerFor, newPaymentId, withAddedPayment, withRemovedPayment } from '@/lib/payments';
-import { COMPANY } from '@/lib/company';
+import { useDefaultCompanyProfile } from '@/hooks/use-default-company-profile';
 import { format } from 'date-fns';
 import {
   Dialog,
@@ -45,6 +46,7 @@ export function PaymentsDialog({
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const company = useDefaultCompanyProfile();
 
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -96,6 +98,18 @@ export function PaymentsDialog({
     // finance views derive income from booking payments on read (no duplicate
     // transaction is written here). See bookingPaymentsAsTransactions().
     write(withAddedPayment(booking, payment));
+    if (firestore && user) {
+      logAuditClient(firestore, {
+        action: 'booking.payment_updated',
+        targetType: 'booking',
+        targetId: booking.id,
+        targetLabel: `${booking.bookingType} – ${booking.clientName}`,
+        actorId: user.uid,
+        actorName: user.displayName || 'Unknown',
+        clientId: booking.clientId,
+        metadata: { amount: amt, mode, reference: reference.trim() || null, action: 'added' },
+      });
+    }
     toast({ title: 'Payment recorded', description: `${formatINR(amt)} received via ${PAYMENT_MODE_LABELS[mode]}.` });
     setAmount('');
     setReference('');
@@ -107,7 +121,7 @@ export function PaymentsDialog({
   };
 
   const printReceipt = () => {
-    const html = receiptHTML(booking, client, ledger, { total, paid, balance });
+    const html = receiptHTML(booking, client, ledger, { total, paid, balance }, company);
     const iframe = document.createElement('iframe');
     iframe.setAttribute('aria-hidden', 'true');
     iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
@@ -258,7 +272,8 @@ function receiptHTML(
   booking: Booking,
   client: Client | null,
   payments: Payment[],
-  totals: { total: number; paid: number; balance: number }
+  totals: { total: number; paid: number; balance: number },
+  company: { name: string; address: string; phones: string[]; email: string; web: string }
 ): string {
   const money = (n: number) => formatINR(Math.round(n || 0));
   const now = new Date();
@@ -305,10 +320,10 @@ function receiptHTML(
     <div class="head">
       <img class="logo" src="/Unfoldmaps-logo.png" alt="Unfold Maps" onerror="this.style.display='none'"/>
       <div class="co">
-        <div class="co-name">${COMPANY.name}</div>
-        <div class="co-line">${COMPANY.address}</div>
-        <div class="co-line">${COMPANY.phones.join(' | ')}</div>
-        <div class="co-line">${COMPANY.email} | ${COMPANY.web}</div>
+        <div class="co-name">${company.name}</div>
+        <div class="co-line">${company.address}</div>
+        <div class="co-line">${company.phones.join(' | ')}</div>
+        <div class="co-line">${company.email} | ${company.web}</div>
       </div>
     </div>
     <div class="title">PAYMENT RECEIPT</div>

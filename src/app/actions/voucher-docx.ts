@@ -11,7 +11,7 @@
 // (flight/visa/car/activity/other); generateBookingVoucherDocx rejects them.
 
 import { Document, Packer, Paragraph, TableRow, AlignmentType, WidthType, VerticalAlignTable } from 'docx';
-import { COMPANY } from '@/lib/company';
+import { getDefaultCompanyProfile } from '@/lib/company-profile-server';
 import { safeFilename } from '@/lib/print';
 import type { VoucherInput } from '@/lib/voucher-types';
 import type { BookingStatus } from '@/lib/types';
@@ -360,8 +360,9 @@ export async function generateBookingVoucherDocx(
     return { error: 'Vouchers are currently available for hotel bookings only.' };
   }
   try {
+    const company = await getDefaultCompanyProfile();
     const children = [
-      ...buildLetterhead(COMPANY),
+      ...buildLetterhead(company),
       statusBanner(data.status),
       new Paragraph({ spacing: { after: 90 } }),
       referenceDateBox(data),
@@ -386,7 +387,7 @@ export async function generateBookingVoucherDocx(
               margin: { top: 620, bottom: 620, left: 620, right: 620 },
             },
           },
-          footers: { default: buildFooter(COMPANY) },
+          footers: { default: buildFooter(company) },
           children,
         },
       ],

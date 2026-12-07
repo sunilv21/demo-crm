@@ -36,7 +36,7 @@ export default function InboxPage() {
       <ChannelSwitcher active="email" />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2">
-        <TabsList>
+        <TabsList style={{ '--tab-glow': 'rgba(59,130,246,0.5)', '--tab-glow-text': 'rgb(37,99,235)', '--tab-active-bg': 'rgba(59,130,246,0.12)' } as React.CSSProperties}>
           <TabsTrigger value="inbox" className="gap-1.5">
             Inbox
             {unseenInbox && activeTab !== 'inbox' && <NotificationDot />}

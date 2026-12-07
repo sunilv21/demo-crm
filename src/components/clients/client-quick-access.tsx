@@ -1,5 +1,5 @@
 'use client';
-import { Book, FileText, FileUp, History, Map, User } from 'lucide-react';
+import { Book, ClipboardList, FileText, FileUp, History, Map, User } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -10,7 +10,8 @@ const NAV_ITEMS = [
   { label: 'Itinerary',      icon: Map,      slug: 'itinerary' },
   { label: 'Documents',      icon: FileUp,   slug: 'documents' },
   { label: 'Invoices',       icon: FileText, slug: 'invoices' },
-  { label: 'Travel History', icon: History,  slug: 'history' },
+  { label: 'Travel History', icon: History,       slug: 'history' },
+  { label: 'Change Log',    icon: ClipboardList,  slug: 'audit' },
 ];
 
 export function ClientQuickAccess() {
@@ -34,11 +35,12 @@ export function ClientQuickAccess() {
               key={label}
               href={href}
               className={cn(
-                'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors',
+                'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-all duration-200',
                 isActive
                   ? 'bg-primary text-primary-foreground font-medium'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
+              style={isActive ? { boxShadow: '0 0 0 1px rgba(59,130,246,0.5), 0 0 10px 3px rgba(59,130,246,0.2)' } : undefined}
             >
               <Icon className="h-4 w-4 shrink-0" />
               {label}

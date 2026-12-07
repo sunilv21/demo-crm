@@ -112,10 +112,10 @@ export const AppUserProvider: React.FC<{ children: ReactNode }> = ({ children })
       isAdminOrManager,
       canManageUsers: isAdmin,
       canDelete: isAdminOrManager,
-      canManageInvoices: isAdmin,
-      canViewInvoices: isAdminOrManager,
+      canManageInvoices: isAdminOrManager || isAgent,
+      canViewInvoices: isAdminOrManager || isAgent,
       canViewAdminPages: isAdminOrManager,
-      canViewRevenue: isAgent,
+      canViewRevenue: isAgent || isAdmin,
       // Company cash flow + agent performance: the dedicated finance role only.
       canViewFinance: isFinance,
       canManageIntegrations: isAdmin,

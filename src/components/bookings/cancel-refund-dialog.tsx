@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { logAuditClient } from '@/lib/audit-log-client';
 import { useToast } from '@/hooks/use-toast';
 import type { Booking, PaymentMode } from '@/lib/types';
 import { bookingPaid, formatINR, PAYMENT_MODE_LABELS } from '@/lib/utils';
@@ -98,6 +99,18 @@ export function CancelRefundDialog({
       refundAmount: refundNum,
       refundStatus: refundNum > 0 ? 'pending' : 'processed',
     });
+    if (firestore && user && booking) {
+      logAuditClient(firestore, {
+        action: 'booking.cancelled',
+        targetType: 'booking',
+        targetId: booking.id,
+        targetLabel: `${booking.bookingType} – ${booking.clientName}`,
+        actorId: user.uid,
+        actorName: user.displayName || 'Unknown',
+        clientId: booking.clientId,
+        metadata: { reason: reason.trim() || null, cancellationCharges: chargesNum, refundAmount: refundNum },
+      });
+    }
     toast({
       variant: 'destructive',
       title: 'Booking cancelled',

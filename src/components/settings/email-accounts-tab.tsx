@@ -20,7 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Mail, PlusCircle, MoreHorizontal, Pencil, Trash2, Power, Star, RefreshCw } from 'lucide-react';
+import { Mail, PlusCircle, MoreHorizontal, Pencil, Trash2, Power, Star, RefreshCw, PauseCircle, PlayCircle, Loader2 } from 'lucide-react';
 import type { Mailbox } from '@/lib/types';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
@@ -44,6 +44,7 @@ export function EmailAccountsTab() {
   const [editingMailbox, setEditingMailbox] = useState<Mailbox | null>(null);
   const [mailboxToDelete, setMailboxToDelete] = useState<Mailbox | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const { markMailboxAlertsSeen } = useNotifications();
 
   useEffect(() => {
@@ -65,6 +66,22 @@ export function EmailAccountsTab() {
       await toggleMailboxEnabled(user, mailbox.id, !mailbox.isEnabled);
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Failed', description: err?.message });
+    }
+  }
+
+  async function handleToggleSync(mailbox: Mailbox) {
+    if (!user) return;
+    setTogglingId(mailbox.id);
+    try {
+      await toggleMailboxEnabled(user, mailbox.id, !mailbox.isEnabled);
+      toast({
+        title: mailbox.isEnabled ? 'Sync stopped' : 'Sync started',
+        description: `${mailbox.email} sync ${mailbox.isEnabled ? 'disabled' : 'enabled'}.`,
+      });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Failed', description: err?.message });
+    } finally {
+      setTogglingId(null);
     }
   }
 
@@ -206,6 +223,23 @@ export function EmailAccountsTab() {
                     {m.lastSyncedAt?.toDate ? m.lastSyncedAt.toDate().toLocaleString() : 'Never'}
                   </TableCell>
                   <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={togglingId === m.id}
+                      onClick={() => handleToggleSync(m)}
+                      title={m.isEnabled ? 'Stop Sync' : 'Start Sync'}
+                      className={m.isEnabled ? 'text-destructive hover:text-destructive' : 'text-green-600 hover:text-green-700'}
+                    >
+                      {togglingId === m.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : m.isEnabled ? (
+                        <><PauseCircle className="h-3.5 w-3.5 mr-1" />Stop Sync</>
+                      ) : (
+                        <><PlayCircle className="h-3.5 w-3.5 mr-1" />Start Sync</>
+                      )}
+                    </Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon" aria-label="Open mailbox actions">
@@ -233,6 +267,7 @@ export function EmailAccountsTab() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

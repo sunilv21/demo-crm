@@ -18,13 +18,22 @@ import {
   WidthType, AlignmentType, BorderStyle, VerticalAlignTable,
 } from 'docx';
 import { safeFilename } from '@/lib/print';
-import { AGENCY, formatOfMoney } from '@/app/(app)/itinerary-builder/other-format-types';
+import { formatOfMoney, DEFAULT_ITINERARY_THEME } from '@/app/(app)/itinerary-builder/other-format-types';
+import { getDefaultCompanyProfile, type CompanyIdentityResolved } from '@/lib/company-profile-server';
 import {
   NAVY, GOLD, LIGHTBLUE, PALEBLUE, CREAM, GREEN, RED, TEXT, MUTED, LINK, FONT, PAGE_WIDTH,
   cell, p, sectionHeading, navyBar, buildLetterhead, buildFooter, buildRunningHeader, fixedTable,
-  thinBorders, noBorders,
-  type RunPart,
+  thinBorders, noBorders, toDocxHex,
+  type RunPart, type DocxPalette,
 } from './docx-helpers';
+
+function getDocxPalette(theme?: { primary?: string; accent?: string; dark?: string } | null): DocxPalette {
+  return {
+    primary: toDocxHex(theme?.primary || DEFAULT_ITINERARY_THEME.primary),
+    accent: toDocxHex(theme?.accent || DEFAULT_ITINERARY_THEME.accent),
+    dark: toDocxHex(theme?.dark || DEFAULT_ITINERARY_THEME.dark),
+  };
+}
 import { buildModernChildren } from './itinerary-docx-modern';
 import { buildBrandedChildren } from './itinerary-docx-branded';
 import type {
@@ -44,29 +53,29 @@ import type {
 
 // ---------- Page header (compact, repeats every page — itinerary-specific
 // meta on the right, unlike the shared buildRunningHeader's blank default) ----------
-function buildHeader(meta: OFMeta) {
+function buildHeader(meta: OFMeta, company: CompanyIdentityResolved) {
   const subline = [meta.country, meta.guestName, meta.dateRangeShort, meta.duration].filter(Boolean).join(' | ');
-  return buildRunningHeader(AGENCY, subline);
+  return buildRunningHeader(company, subline);
 }
 
 // ---------- Cover / title block ----------
-function titleBlock(meta: OFMeta) {
+function titleBlock(meta: OFMeta, pal: DocxPalette) {
   const children: Paragraph[] = [];
   children.push(
-    new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 20, color: NAVY, space: 6 } }, spacing: { after: 160 } })
+    new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 20, color: pal.primary, space: 6 } }, spacing: { after: 160 } })
   );
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 100 },
-      children: [new TextRun({ text: meta.title, bold: true, size: 40, color: NAVY, font: FONT })],
+      children: [new TextRun({ text: meta.title, bold: true, size: 40, color: pal.primary, font: FONT })],
     })
   );
   const destList = meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
   const destRuns: RunPart[] = [];
   destList.forEach((d, i) => {
     if (i > 0) destRuns.push({ text: '  ·  ', color: TEXT, size: 21 });
-    destRuns.push({ text: d, bold: true, color: LINK, size: 21 });
+    destRuns.push({ text: d, bold: true, color: pal.primary, size: 21 });
   });
   if (destRuns.length) children.push(p(destRuns, { spacing: { after: 80 }, align: AlignmentType.CENTER }));
   if (meta.tagline) {
@@ -90,39 +99,40 @@ function titleBlock(meta: OFMeta) {
       })
     );
   }
-  children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 20, color: NAVY, space: 0 } }, spacing: { after: 0 } }));
+  children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 20, color: pal.primary, space: 0 } }, spacing: { after: 0 } }));
   return children;
 }
 
 // ---------- Trip summary ----------
-function twoColRow(label: string, value: string, emphasis: boolean | undefined, shade?: string) {
+function twoColRow(label: string, value: string, emphasis: boolean | undefined, shade?: string, pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
+  const ac = pal?.accent || GOLD;
   return new TableRow({
     children: [
-      cell([p([{ text: label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: 2824, shade: NAVY }),
-      cell([p([{ text: value, bold: true, color: emphasis ? GOLD : TEXT, size: 19 }], { spacing: { after: 0 } })], { width: 8176, shade }),
+      cell([p([{ text: label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: 2824, shade: pc }),
+      cell([p([{ text: value, bold: true, color: emphasis ? ac : TEXT, size: 19 }], { spacing: { after: 0 } })], { width: 8176, shade }),
     ],
   });
 }
 
-function tripSummaryTable(rows: OFTripSummaryRow[]) {
+function tripSummaryTable(rows: OFTripSummaryRow[], pal?: DocxPalette) {
   return fixedTable({
     width: { size: PAGE_WIDTH, type: WidthType.DXA },
     columnWidths: [2824, 8176],
-    rows: rows.map((r, i) => twoColRow(r.label, r.value, r.emphasis, i % 2 === 1 ? PALEBLUE : undefined)),
+    rows: rows.map((r, i) => twoColRow(r.label, r.value, r.emphasis, i % 2 === 1 ? PALEBLUE : undefined, pal)),
   });
 }
 
 // ---------- Hotel option table ----------
-// Pricing deliberately NOT in this banner — it belongs only in the Package
-// Cost Comparison table (costComparisonTable below), not repeated next to
-// every hotel option's name.
-function hotelOptionTable(option: OFHotelOption) {
+function hotelOptionTable(option: OFHotelOption, pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
+  const ac = pal?.accent || GOLD;
   const banner = option.label.toUpperCase();
   const widths = [1647, 3529, 1000, 1765, 1294, 1294, 471]; // City | Hotel | Stars | Room | Check-in | Check-out | Nts
 
   const headHotel = new TableRow({
     children: ['City', 'Hotel', 'Stars', 'Room Type', 'Check-in', 'Check-out', 'Nts'].map((t, i) =>
-      cell([p([{ text: t, bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[i], shade: NAVY })
+      cell([p([{ text: t, bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[i], shade: pc })
     ),
   });
 
@@ -131,8 +141,8 @@ function hotelOptionTable(option: OFHotelOption) {
       new TableRow({
         children: [
           cell([p(r.city, { spacing: { after: 0 } }, 18)], { width: widths[0] }),
-          cell([p([{ text: r.hotel, bold: true, color: LINK, size: 18 }], { spacing: { after: 0 } })], { width: widths[1] }),
-          cell([p([{ text: '★'.repeat(Math.max(0, Math.min(5, r.stars))), color: GOLD, size: 16 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], {
+          cell([p([{ text: r.hotel, bold: true, color: pc, size: 18 }], { spacing: { after: 0 } })], { width: widths[1] }),
+          cell([p([{ text: '★'.repeat(Math.max(0, Math.min(5, r.stars))), color: ac, size: 16 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], {
             width: widths[2],
           }),
           cell([p(r.room, { spacing: { after: 0 } }, 18)], { width: widths[3] }),
@@ -144,25 +154,26 @@ function hotelOptionTable(option: OFHotelOption) {
   );
 
   return [
-    navyBar([{ text: banner, bold: true, color: 'FFFFFF' }], { size: 19 }),
+    navyBar([{ text: banner, bold: true, color: 'FFFFFF' }], { shade: pc, size: 19 }),
     fixedTable({ width: { size: PAGE_WIDTH, type: WidthType.DXA }, columnWidths: widths, rows: [headHotel, ...bodyRows] }),
     new Paragraph({ spacing: { after: 120 } }),
   ];
 }
 
 // ---------- Flights table ----------
-function flightsTable(rows: OFFlightRow[]) {
+function flightsTable(rows: OFFlightRow[], pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
   const widths = [1400, 1300, 1550, 1550, 1400, 1400, 800, 1600]; // Airline | Flight No. | From | To | Departure | Arrival | Class | Baggage — sums to PAGE_WIDTH (11000)
   const header = new TableRow({
     children: ['Airline', 'Flight No.', 'From', 'To', 'Departure', 'Arrival', 'Class', 'Baggage'].map((t, i) =>
-      cell([p([{ text: t, bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[i], shade: NAVY })
+      cell([p([{ text: t, bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[i], shade: pc })
     ),
   });
   const bodyRows = rows.map(
     (r, idx) =>
       new TableRow({
         children: [
-          cell([p([{ text: r.airline, bold: true, color: LINK, size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
+          cell([p([{ text: r.airline, bold: true, color: pc, size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
           cell([p(r.flightNo, { spacing: { after: 0 } }, 18)], { width: widths[1], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
           cell([p(r.from, { spacing: { after: 0 } }, 18)], { width: widths[2], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
           cell([p(r.to, { spacing: { after: 0 } }, 18)], { width: widths[3], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
@@ -177,13 +188,14 @@ function flightsTable(rows: OFFlightRow[]) {
 }
 
 // ---------- Tours & Transfers table ----------
-function toursTransfersTable(rows: OFTourRow[]) {
+function toursTransfersTable(rows: OFTourRow[], pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
   const widths = [5500, 1647, 3853];
   const header = new TableRow({
     children: [
-      cell([p([{ text: 'Tour / Transfer', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[0], shade: NAVY }),
-      cell([p([{ text: 'Basis', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[1], shade: NAVY }),
-      cell([p([{ text: 'Details', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[2], shade: NAVY }),
+      cell([p([{ text: 'Tour / Transfer', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[0], shade: pc }),
+      cell([p([{ text: 'Basis', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[1], shade: pc }),
+      cell([p([{ text: 'Details', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[2], shade: pc }),
     ],
   });
   const bodyRows = rows.map(
@@ -225,7 +237,8 @@ function lineRow(item: OFDayItem) {
   });
 }
 
-function dayHeaderRow(day: OFDayPlan) {
+function dayHeaderRow(day: OFDayPlan, pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
   const metaLine = [day.date, day.weekday].filter(Boolean).join(' · ');
   return new TableRow({
     children: [
@@ -240,14 +253,14 @@ function dayHeaderRow(day: OFDayPlan) {
             ],
           }),
         ],
-        { width: PAGE_WIDTH, shade: NAVY, borders: thinBorders(NAVY) }
+        { width: PAGE_WIDTH, shade: pc, borders: thinBorders(pc) }
       ),
     ],
   });
 }
 
-function dayBlock(day: OFDayPlan) {
-  const rows = [dayHeaderRow(day), ...day.items.map(lineRow)];
+function dayBlock(day: OFDayPlan, pal?: DocxPalette) {
+  const rows = [dayHeaderRow(day, pal), ...day.items.map(lineRow)];
   return fixedTable({ width: { size: PAGE_WIDTH, type: WidthType.DXA }, columnWidths: [PAGE_WIDTH], rows });
 }
 
@@ -282,12 +295,13 @@ function inclExclTable(inclusions: string[], exclusions: string[]) {
 }
 
 // ---------- Important notes ----------
-function noteLine(note: OFNoteItem) {
+function noteLine(note: OFNoteItem, pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
   return new Paragraph({
     spacing: { after: 140 },
     children: [
       new TextRun({ text: 'ℹ  ', size: 19, font: FONT }),
-      new TextRun({ text: `${note.label}: `, bold: true, size: 19, color: NAVY, font: FONT }),
+      new TextRun({ text: `${note.label}: `, bold: true, size: 19, color: pc, font: FONT }),
       new TextRun({ text: note.text, size: 19, color: TEXT, font: FONT }),
     ],
   });
@@ -307,7 +321,9 @@ function splitWidths(total: number, firstWidth: number, count: number): number[]
 // One column per option (not two — a separate "pp" and "Total" row instead
 // of a doubled-up column per option), so the table reads as
 // Options → Option A | Option B | …, then a Per Person row and a Total row.
-function costComparisonTable(cc: OFItinerary['costComparison'], options: OFHotelOption[], currency: OFItinerary['currency']) {
+function costComparisonTable(cc: OFItinerary['costComparison'], options: OFHotelOption[], currency: OFItinerary['currency'], pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
+  const ac = pal?.accent || GOLD;
   const n = options.length;
   const firstWidth = Math.max(1800, Math.round(PAGE_WIDTH * (n <= 3 ? 0.3 : 0.22)));
   const widths = splitWidths(PAGE_WIDTH, firstWidth, n);
@@ -319,17 +335,17 @@ function costComparisonTable(cc: OFItinerary['costComparison'], options: OFHotel
           p([{ text: cc.componentLabel, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 40 } }),
           p([{ text: cc.componentSub, italic: true, color: 'FFFFFF', size: 15 }], { spacing: { after: 0 } }),
         ],
-        { width: widths[0], shade: NAVY }
+        { width: widths[0], shade: pc }
       ),
       ...options.map((o, i) =>
-        cell([p([{ text: o.label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], { width: widths[1 + i], shade: NAVY })
+        cell([p([{ text: o.label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], { width: widths[1 + i], shade: pc })
       ),
     ],
   });
 
   const ppRow = new TableRow({
     children: [
-      cell([p([{ text: 'Per Person', bold: true, color: NAVY, size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: PALEBLUE }),
+      cell([p([{ text: 'Per Person', bold: true, color: pc, size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: PALEBLUE }),
       ...options.map((o, i) =>
         cell([p([{ text: formatOfMoney(o.perPerson, currency), bold: true, size: 19 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], { width: widths[1 + i], shade: PALEBLUE })
       ),
@@ -338,9 +354,9 @@ function costComparisonTable(cc: OFItinerary['costComparison'], options: OFHotel
 
   const totalRow = new TableRow({
     children: [
-      cell([p([{ text: 'TOTAL PACKAGE COST', bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: GOLD }),
+      cell([p([{ text: 'TOTAL PACKAGE COST', bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 } })], { width: widths[0], shade: ac }),
       ...options.map((o, i) =>
-        cell([p([{ text: formatOfMoney(o.total, currency), bold: true, color: NAVY, size: 20 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], { width: widths[1 + i], shade: CREAM })
+        cell([p([{ text: formatOfMoney(o.total, currency), bold: true, color: pc, size: 20 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], { width: widths[1 + i], shade: CREAM })
       ),
     ],
   });
@@ -349,16 +365,17 @@ function costComparisonTable(cc: OFItinerary['costComparison'], options: OFHotel
 }
 
 // ---------- Hotel differences table ----------
-function hotelDifferencesTable(rows: OFHotelDifferenceRow[], options: OFHotelOption[]) {
+function hotelDifferencesTable(rows: OFHotelDifferenceRow[], options: OFHotelOption[], pal?: DocxPalette) {
+  const pc = pal?.primary || NAVY;
   const n = options.length;
   const firstWidth = Math.max(1800, Math.round(PAGE_WIDTH * (n <= 2 ? 0.25 : 0.18)));
   const widths = splitWidths(PAGE_WIDTH, firstWidth, n);
 
   const header = new TableRow({
     children: [
-      cell([p([{ text: 'City', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[0], shade: NAVY }),
+      cell([p([{ text: 'City', bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[0], shade: pc }),
       ...options.map((o, i) =>
-        cell([p([{ text: o.label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[1 + i], shade: NAVY })
+        cell([p([{ text: o.label, bold: true, color: 'FFFFFF', size: 19 }], { spacing: { after: 0 } })], { width: widths[1 + i], shade: pc })
       ),
     ],
   });
@@ -368,7 +385,7 @@ function hotelDifferencesTable(rows: OFHotelDifferenceRow[], options: OFHotelOpt
         children: [
           cell([p(r.city, { spacing: { after: 0 } }, 18)], { width: widths[0], shade: idx % 2 === 1 ? PALEBLUE : undefined }),
           ...options.map((_, i) =>
-            cell([p([{ text: (r.values || [])[i] || '', bold: true, color: LINK, size: 18 }], { spacing: { after: 0 } })], { width: widths[1 + i], shade: idx % 2 === 1 ? PALEBLUE : undefined })
+            cell([p([{ text: (r.values || [])[i] || '', bold: true, color: pc, size: 18 }], { spacing: { after: 0 } })], { width: widths[1 + i], shade: idx % 2 === 1 ? PALEBLUE : undefined })
           ),
         ],
       })
@@ -382,10 +399,12 @@ export async function generateOtherFormatDocx(
   template: OFTemplate = 'classic'
 ): Promise<{ base64: string; filename: string } | { error: string }> {
   try {
+    const company = await getDefaultCompanyProfile();
+    const pal = getDocxPalette(data.theme);
     const children: (Paragraph | Table)[] = [];
     const options = data.hotelOptions;
 
-    children.push(...buildLetterhead(AGENCY));
+    children.push(...buildLetterhead(company, pal));
 
     if (template === 'modern' || template === 'branded') {
       // Card/block layout — same letterhead above, same data, everything
@@ -393,14 +412,14 @@ export async function generateOtherFormatDocx(
       // Modern in other-format-panel.tsx) or, for 'branded', the stronger
       // royal-blue/orange variant in itinerary-docx-branded.ts (Word-export
       // only for now — no dedicated preview/PDF yet).
-      children.push(...(template === 'branded' ? buildBrandedChildren(data) : buildModernChildren(data)));
-      children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: NAVY, space: 4 } }, spacing: { before: 300, after: 200 } }));
+      children.push(...(template === 'branded' ? buildBrandedChildren(data, pal) : buildModernChildren(data, pal)));
+      children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: pal.primary, space: 4 } }, spacing: { before: 300, after: 200 } }));
       children.push(
         new Paragraph({
           alignment: AlignmentType.CENTER,
           children: [
             new TextRun({
-              text: `This quotation has been prepared by ${AGENCY.name}. For queries, please contact us at ${AGENCY.email}`,
+              text: `This quotation has been prepared by ${company.name}. For queries, please contact us at ${company.email}`,
               italics: true,
               size: 18,
               color: MUTED,
@@ -419,8 +438,8 @@ export async function generateOtherFormatDocx(
                 margin: { top: 620, bottom: 620, left: 620, right: 620 },
               },
             },
-            headers: { default: buildHeader(data.meta) },
-            footers: { default: buildFooter(AGENCY) },
+            headers: { default: buildHeader(data.meta, company) },
+            footers: { default: buildFooter(company) },
             children,
           },
         ],
@@ -431,55 +450,65 @@ export async function generateOtherFormatDocx(
       return { base64: buf.toString('base64'), filename };
     }
 
-    children.push(...titleBlock(data.meta));
+    children.push(...titleBlock(data.meta, pal));
 
     if (data.tripSummary.length) {
-      children.push(sectionHeading('Trip Summary'));
-      children.push(tripSummaryTable(data.tripSummary));
+      children.push(sectionHeading('Trip Summary', pal));
+      children.push(tripSummaryTable(data.tripSummary, pal));
     }
 
     if (options.some((o) => o.hotels.length)) {
-      children.push(sectionHeading(options.length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation'));
+      children.push(sectionHeading(options.length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation', pal));
       options.forEach((opt) => {
-        if (opt.hotels.length) children.push(...hotelOptionTable(opt));
+        if (opt.hotels.length) children.push(...hotelOptionTable(opt, pal));
       });
     }
 
     if (data.flights.length) {
-      children.push(sectionHeading('Flights'));
-      children.push(flightsTable(data.flights));
+      children.push(sectionHeading('Flights', pal));
+      children.push(flightsTable(data.flights, pal));
     }
 
     if (data.tours.length) {
-      children.push(sectionHeading('Tours & Transfers Included'));
-      children.push(toursTransfersTable(data.tours));
+      children.push(sectionHeading('Tours & Transfers Included', pal));
+      children.push(toursTransfersTable(data.tours, pal));
     }
 
     if (data.days.length) {
       children.push(
         new Paragraph({
           spacing: { before: 400, after: 200 },
-          border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: LINK, space: 4 } },
-          children: [new TextRun({ text: 'DAY-WISE ITINERARY', bold: true, size: 30, color: NAVY, font: FONT })],
+          border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: pal.primary, space: 4 } },
+          children: [new TextRun({ text: 'DAY-WISE ITINERARY', bold: true, size: 30, color: pal.primary, font: FONT })],
         })
       );
-      data.days.forEach((day) => children.push(dayBlock(day)));
+      data.days.forEach((day) => children.push(dayBlock(day, pal)));
     }
 
     if (data.inclusions.length || data.exclusions.length) {
-      children.push(sectionHeading('Inclusions & Exclusions'));
+      children.push(sectionHeading('Inclusions & Exclusions', pal));
       children.push(inclExclTable(data.inclusions, data.exclusions));
     }
 
+    if (data.tcs?.rate || data.tcs?.notes) {
+      const tcsHeading = `TCS (Tax Collected at Source)${data.tcs.rate ? ` @ ${data.tcs.rate}` : ''}`;
+      children.push(sectionHeading(tcsHeading, pal));
+      if (data.tcs.notes) {
+        data.tcs.notes.split('\n').filter(Boolean).forEach((line) => {
+          children.push(p([{ text: line, color: TEXT, size: 18 }], { spacing: { before: 60, after: 60 } }));
+        });
+      }
+    }
+
     if (data.notes.length) {
-      children.push(sectionHeading('Important Notes'));
-      data.notes.forEach((n) => children.push(noteLine(n)));
+      children.push(sectionHeading('Important Notes', pal));
+      data.notes.forEach((n) => children.push(noteLine(n, pal)));
     }
 
     const hasCostData = options.some((o) => o.perPerson || o.total);
     if (hasCostData) {
-      children.push(sectionHeading('Package Cost — Comparison'));
-      children.push(costComparisonTable(data.costComparison, options, data.currency));
+      children.push(sectionHeading('Package Cost — Comparison', pal));
+      children.push(costComparisonTable(data.costComparison, options, data.currency, pal));
       if (data.costComparison.footnote) {
         children.push(
           p([{ text: data.costComparison.footnote, italic: true, color: MUTED, size: 17 }], { spacing: { before: 100, after: 0 } })
@@ -488,17 +517,17 @@ export async function generateOtherFormatDocx(
     }
 
     if (data.hotelDifferences.length) {
-      children.push(navyBar([{ text: 'HOTEL DIFFERENCES BETWEEN OPTIONS', bold: true, color: 'FFFFFF' }], { size: 20 }));
-      children.push(hotelDifferencesTable(data.hotelDifferences, options));
+      children.push(navyBar([{ text: 'HOTEL DIFFERENCES BETWEEN OPTIONS', bold: true, color: 'FFFFFF' }], { shade: pal.primary, size: 20 }));
+      children.push(hotelDifferencesTable(data.hotelDifferences, options, pal));
     }
 
-    children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: NAVY, space: 4 } }, spacing: { before: 300, after: 200 } }));
+    children.push(new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 16, color: pal.primary, space: 4 } }, spacing: { before: 300, after: 200 } }));
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
           new TextRun({
-            text: `This quotation has been prepared by ${AGENCY.name}. For queries, please contact us at ${AGENCY.email}`,
+            text: `This quotation has been prepared by ${company.name}. For queries, please contact us at ${company.email}`,
             italics: true,
             size: 18,
             color: MUTED,
@@ -517,8 +546,8 @@ export async function generateOtherFormatDocx(
               margin: { top: 620, bottom: 620, left: 620, right: 620 },
             },
           },
-          headers: { default: buildHeader(data.meta) },
-          footers: { default: buildFooter(AGENCY) },
+          headers: { default: buildHeader(data.meta, company) },
+          footers: { default: buildFooter(company) },
           children,
         },
       ],

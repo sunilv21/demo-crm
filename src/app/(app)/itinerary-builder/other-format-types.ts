@@ -201,9 +201,27 @@ export type OFCostComparison = {
   footnote: string; // the "* Cost is in USD..." exclusions line
 };
 
+export type OFTcs = {
+  rate: string;   // e.g. "5%"
+  notes: string;  // multi-line; conditions, PAN requirement, etc.
+};
+
+export type OFTheme = {
+  primary: string; // main heading/banner color (default teal #01A5A6)
+  accent: string;  // highlight/icon color (default gold #F49E09)
+  dark: string;    // dark backgrounds in Branded template (default #13305C)
+};
+
+export const DEFAULT_ITINERARY_THEME: OFTheme = {
+  primary: '#01A5A6',
+  accent: '#F49E09',
+  dark: '#13305C',
+};
+
 export type OFItinerary = {
   meta: OFMeta;
   currency: OFCurrencyCode; // universal — applies to every price in the document
+  theme: OFTheme; // per-itinerary color overrides (falls back to Settings default)
   tripSummary: OFTripSummaryRow[];
   hotelOptions: OFHotelOption[]; // one or more — the cost comparison and
   // hotel-differences tables render one column per option.
@@ -212,6 +230,7 @@ export type OFItinerary = {
   days: OFDayPlan[];
   inclusions: string[];
   exclusions: string[];
+  tcs: OFTcs;
   notes: OFNoteItem[];
   costComparison: OFCostComparison;
   hotelDifferences: OFHotelDifferenceRow[];
@@ -225,6 +244,7 @@ export type OFItinerary = {
 export function emptyOtherFormatItinerary(): OFItinerary {
   return {
     currency: DEFAULT_OF_CURRENCY,
+    theme: { ...DEFAULT_ITINERARY_THEME },
     meta: {
       title: '',
       country: '',
@@ -245,6 +265,7 @@ export function emptyOtherFormatItinerary(): OFItinerary {
     days: [],
     inclusions: [],
     exclusions: [],
+    tcs: { rate: '', notes: '' },
     notes: [],
     costComparison: { componentLabel: '', componentSub: '', footnote: '' },
     hotelDifferences: [],

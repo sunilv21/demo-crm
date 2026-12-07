@@ -117,7 +117,7 @@ export function CustomerLogs({ clientId }: { clientId?: string }) {
                     </Avatar>
                     <div className="flex-1">
                         <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-foreground">
+                            <div className="text-sm font-medium text-foreground">
                                 {log.userName || 'System'}
                                 {!clientId && log.clientName && (
                                     <>
@@ -134,7 +134,7 @@ export function CustomerLogs({ clientId }: { clientId?: string }) {
                                         )}
                                     </>
                                 )}
-                            </p>
+                            </div>
                             <p className="text-xs text-muted-foreground">
                                 {log.createdAt?.toDate ? format(log.createdAt.toDate(), "dd MMM yyyy, hh:mm a") : 'Just now'}
                             </p>

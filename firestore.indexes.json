@@ -239,6 +239,24 @@
       ]
     },
     {
+      "collectionGroup": "whatsapp_campaign_recipients",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "campaignId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "updatedAt",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "email_logs",
       "queryScope": "COLLECTION",
       "fields": [

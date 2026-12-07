@@ -16,6 +16,25 @@ import type { WhatsAppAccount, WhatsAppCampaign, WhatsAppCampaignRecipient } fro
 
 const RETRY_BACKOFF_MINUTES = [2, 5, 10]; // indexed by (attempts - 1)
 
+// Errors that mean the WhatsApp bridge/session itself is broken, not the
+// individual send. These should NOT burn an attempt — the recipient is not at
+// fault. We just back off and wait for the session to recover.
+const SESSION_ERROR_PATTERNS = [
+  'detached frame',
+  'frame was detached',
+  'protocol error',
+  'target closed',
+  'session closed',
+  'execution context was destroyed',
+  'browser has been closed',
+  'connection refused',
+  'econnrefused',
+];
+function isSessionError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return SESSION_ERROR_PATTERNS.some((p) => lower.includes(p));
+}
+
 function mediaFilenameFromUrl(url: string): string {
   try {
     const pathname = new URL(url).pathname;
@@ -142,8 +161,22 @@ export async function processWhatsAppCampaignBatch(campaignId: string, batchSize
       });
       sentDelta += 1;
     } catch (err: any) {
-      const attempts = (recipient.attempts ?? 0) + 1;
       const message = err?.message || 'Send failed.';
+
+      if (isSessionError(message)) {
+        // Session-level failure — bridge is disconnected, not the recipient's fault.
+        // Don't increment attempts; back off 15 min and wait for reconnect.
+        await recipientRef.update({
+          status: 'retrying',
+          lastError: `Session disconnected — will retry when bridge reconnects. (${message.slice(0, 120)})`,
+          scheduledSendAt: Timestamp.fromMillis(Date.now() + 15 * 60_000),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        // No point continuing the batch — the session is gone for everyone.
+        break;
+      }
+
+      const attempts = (recipient.attempts ?? 0) + 1;
       if (attempts < MAX_ATTEMPTS) {
         const backoffMin = RETRY_BACKOFF_MINUTES[attempts - 1] ?? 10;
         await recipientRef.update({

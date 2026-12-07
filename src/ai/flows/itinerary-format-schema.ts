@@ -216,7 +216,7 @@ export const SECTION_FOCUS: Record<SectionKey, string> = {
   flights: 'Extract ONLY: flights, as a dedicated list separate from the day-by-day programme — one entry per flight segment/leg (outbound, inbound, and any internal/connecting flights), with airline, flight number, from/to, departure/arrival date+time, class, and baggage allowance wherever the source states them. Extract every segment the source describes — there is no fixed limit on how many.',
   tours: 'Extract ONLY: the tours & transfers list.',
   days: DAYS_THINK_INSTRUCTIONS,
-  extras: 'Extract ONLY: inclusions, exclusions, important notes, and the cost-comparison component label/sub-description/footnote.',
+  extras: 'Extract ONLY: inclusions, exclusions, TCS (Tax Collected at Source) rate and notes if mentioned, important notes, and the cost-comparison component label/sub-description/footnote.',
 };
 
 export const SectionSchemas = {
@@ -231,6 +231,10 @@ export const SectionSchemas = {
   extras: z.object({
     inclusions: z.array(z.string()).catch([]),
     exclusions: z.array(z.string()).catch([]),
+    tcs: z.object({
+      rate: z.string().catch('').describe('TCS rate if stated, e.g. "5%" or "20%". Leave empty if not mentioned.'),
+      notes: z.string().catch('').describe('Any TCS conditions: PAN requirement, exemption threshold, applicability notes. Leave empty if not mentioned.'),
+    }).catch({ rate: '', notes: '' }),
     notes: z.array(NoteItemSchema).catch([]),
     costComparison: CostComparisonSchema,
   }),

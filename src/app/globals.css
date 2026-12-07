@@ -143,3 +143,31 @@
     page-break-before: always;
   }
 }
+
+/* Active-tab glow — driven by --tab-glow on the TabsList ancestor */
+[role="tab"][data-state="active"] {
+  box-shadow: 0 0 0 1px var(--tab-glow, rgba(99, 102, 241, 0.45)),
+              0 0 10px 2px var(--tab-glow, rgba(99, 102, 241, 0.18));
+  color: var(--tab-glow-text, inherit);
+}
+
+/* Campaign launch success animations */
+@keyframes confettiFall {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
+@keyframes popIn {
+  0%   { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes fadeUp {
+  0%   { transform: translateY(12px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes drawCheck {
+  to { stroke-dashoffset: 0; }
+}
+.animate-confetti { animation: confettiFall linear forwards; }
+.animate-pop      { animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+.animate-fade-up  { animation: fadeUp 0.4s ease forwards; opacity: 0; }

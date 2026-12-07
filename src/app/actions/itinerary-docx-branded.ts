@@ -26,11 +26,10 @@ import {
 import {
   NAVY, LIGHTBLUE, PALEBLUE, CREAM, GREEN, RED, TEXT, MUTED, LINK, FONT, PAGE_WIDTH, BORDER,
   cell, p, fixedTable, thinBorders, noBorders,
-  type RunPart,
+  type RunPart, type DocxPalette,
 } from './docx-helpers';
 
-// Brand accent orange. Kept local since docx-helpers.ts doesn't export it
-// (only itinerary-docx-branded.ts uses this accent).
+// Default brand accent orange — theme.accent overrides this per-itinerary.
 const ORANGE = 'EF8700';
 import {
   formatOfMoney,
@@ -47,13 +46,12 @@ import {
   type OFHotelDifferenceRow,
 } from '@/app/(app)/itinerary-builder/other-format-types';
 
-// A light section label — no solid color bar, just bold navy caps text with
-// a thin rule, quieter than the classic layout's sectionHeading.
-function modernHeading(text: string) {
+function modernHeading(text: string, pal?: DocxPalette) {
+  const c = pal?.dark || NAVY;
   return new Paragraph({
     spacing: { before: 280, after: 120 },
     border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: '0064C0', space: 4 } },
-    children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 22, color: NAVY, font: FONT })],
+    children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 22, color: c, font: FONT })],
   });
 }
 
@@ -79,12 +77,13 @@ function card(children: (Paragraph | Table)[], { shade }: { shade?: string } = {
 }
 
 // ---------- Title card ----------
-function titleCard(meta: OFMeta) {
+function titleCard(meta: OFMeta, pal?: DocxPalette) {
+  const c = pal?.dark || NAVY;
   const children: Paragraph[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { after: 80 },
-      children: [new TextRun({ text: meta.title || 'Untitled Trip', bold: true, size: 36, color: NAVY, font: 'Georgia' })],
+      children: [new TextRun({ text: meta.title || 'Untitled Trip', bold: true, size: 36, color: c, font: 'Georgia' })],
     }),
   ];
   const destList = meta.destinations.split(',').map((d) => d.trim()).filter(Boolean);
@@ -92,7 +91,7 @@ function titleCard(meta: OFMeta) {
     const destRuns: RunPart[] = [];
     destList.forEach((d, i) => {
       if (i > 0) destRuns.push({ text: '   ', size: 18 });
-      destRuns.push({ text: ` ${d} `, bold: true, color: NAVY, size: 17 });
+      destRuns.push({ text: ` ${d} `, bold: true, color: c, size: 17 });
     });
     children.push(p(destRuns, { spacing: { after: 80 }, align: AlignmentType.CENTER }, 17));
   }
@@ -121,7 +120,8 @@ function titleCard(meta: OFMeta) {
 }
 
 // ---------- Trip summary card ----------
-function tripSummaryCard(rows: OFTripSummaryRow[]) {
+function tripSummaryCard(rows: OFTripSummaryRow[], pal?: DocxPalette) {
+  const ac = pal?.accent || ORANGE;
   const children = rows.map(
     (r) =>
       new Paragraph({
@@ -130,7 +130,7 @@ function tripSummaryCard(rows: OFTripSummaryRow[]) {
         children: [
           new TextRun({ text: r.label, size: 18, color: MUTED, font: FONT }),
           new TextRun({ text: '\t' }),
-          new TextRun({ text: r.value, bold: true, size: 18, color: r.emphasis ? ORANGE : TEXT, font: FONT }),
+          new TextRun({ text: r.value, bold: true, size: 18, color: r.emphasis ? ac : TEXT, font: FONT }),
         ],
         tabStops: [{ type: TabStopType.RIGHT, position: PAGE_WIDTH - 400 }],
       })
@@ -141,7 +141,9 @@ function tripSummaryCard(rows: OFTripSummaryRow[]) {
 // ---------- Hotel option cards (side by side, one row, N columns) ----------
 // Pricing deliberately NOT shown here — it belongs only in the Package Cost
 // Comparison card below, not repeated next to every option's name.
-function hotelOptionCards(options: OFHotelOption[]) {
+function hotelOptionCards(options: OFHotelOption[], pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
+  const ac = pal?.accent || ORANGE;
   const withHotels = options.filter((o) => o.hotels.length > 0);
   if (!withHotels.length) return null;
   const n = withHotels.length;
@@ -153,7 +155,7 @@ function hotelOptionCards(options: OFHotelOption[]) {
     const children: Paragraph[] = [
       new Paragraph({
         spacing: { after: 100 },
-        children: [new TextRun({ text: opt.label.toUpperCase(), bold: true, size: 17, color: NAVY, font: FONT })],
+        children: [new TextRun({ text: opt.label.toUpperCase(), bold: true, size: 17, color: pc, font: FONT })],
       }),
     ];
     opt.hotels.forEach((h, idx) => {
@@ -161,8 +163,8 @@ function hotelOptionCards(options: OFHotelOption[]) {
         new Paragraph({
           spacing: { before: idx > 0 ? 100 : 0, after: 10 },
           children: [
-            new TextRun({ text: h.hotel, bold: true, color: LINK, size: 17, font: FONT }),
-            new TextRun({ text: `  ${'★'.repeat(Math.max(0, Math.min(5, h.stars)))}`, color: ORANGE, size: 15, font: FONT }),
+            new TextRun({ text: h.hotel, bold: true, color: pc, size: 17, font: FONT }),
+            new TextRun({ text: `  ${'★'.repeat(Math.max(0, Math.min(5, h.stars)))}`, color: ac, size: 15, font: FONT }),
           ],
         })
       );
@@ -178,13 +180,14 @@ function hotelOptionCards(options: OFHotelOption[]) {
 }
 
 // ---------- Flights / Tours cards (lighter header than classic) ----------
-function flightsCard(rows: OFFlightRow[]) {
+function flightsCard(rows: OFFlightRow[], pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
   const widths = [1400, 1300, 1550, 1550, 1400, 1400, 800, 1600];
   const bodyRows = rows.map(
     (r) =>
       new TableRow({
         children: [
-          cell([p([{ text: r.airline, bold: true, color: LINK, size: 17 }], { spacing: { after: 0 } })], { width: widths[0], borders: thinBorders(BORDER) }),
+          cell([p([{ text: r.airline, bold: true, color: pc, size: 17 }], { spacing: { after: 0 } })], { width: widths[0], borders: thinBorders(BORDER) }),
           cell([p(r.flightNo, { spacing: { after: 0 } }, 17)], { width: widths[1], borders: thinBorders(BORDER) }),
           cell([p(r.from, { spacing: { after: 0 } }, 17)], { width: widths[2], borders: thinBorders(BORDER) }),
           cell([p(r.to, { spacing: { after: 0 } }, 17)], { width: widths[3], borders: thinBorders(BORDER) }),
@@ -224,20 +227,23 @@ function toursCard(rows: OFTourRow[]) {
 }
 
 // ---------- Day cards (orange left accent bar + numbered badge) ----------
-const DAY_ITEM_ACCENT: Record<OFDayItemType, string> = {
-  transfer: '0064C0',
-  checkin: '0064C0',
-  attraction: NAVY,
-  explore: NAVY,
-  plain: MUTED,
-  optional: ORANGE,
-  meals: ORANGE,
-  flight: '0064C0',
-  note: MUTED,
+const DAY_ITEM_ACCENT_ROLE: Record<OFDayItemType, 'primary' | 'accent' | 'muted'> = {
+  transfer: 'primary',
+  checkin: 'primary',
+  attraction: 'primary',
+  explore: 'primary',
+  plain: 'muted',
+  optional: 'accent',
+  meals: 'accent',
+  flight: 'primary',
+  note: 'muted',
 };
 
-function dayItemLine(item: OFDayItem) {
-  const accent = DAY_ITEM_ACCENT[item.type];
+function dayItemLine(item: OFDayItem, pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
+  const ac = pal?.accent || ORANGE;
+  const role = DAY_ITEM_ACCENT_ROLE[item.type];
+  const accent = role === 'primary' ? pc : role === 'accent' ? ac : MUTED;
   const segs: RunPart[] = [{ text: '●  ', color: accent }];
   if (item.label) segs.push({ text: item.label + (item.text ? '  ' : ''), bold: true, color: TEXT });
   if (item.text) segs.push({ text: item.text, color: MUTED });
@@ -251,7 +257,8 @@ function runsFor(parts: RunPart[]) {
 // One outer bordered card (thin all-round border, matching every other
 // "card" in this layout) containing a NAVY day-number badge + title/meta
 // head row, then each item as its own accented bullet line underneath.
-function dayCardSimple(day: OFDayPlan) {
+function dayCardSimple(day: OFDayPlan, pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
   const metaLine = [day.date, day.weekday, day.place].filter(Boolean).join('  ·  ');
   const innerWidth = PAGE_WIDTH - 400; // minus the card()'s own left/right margins
   const headRow = fixedTable({
@@ -263,13 +270,13 @@ function dayCardSimple(day: OFDayPlan) {
         children: [
           cell([p([{ text: day.num || '–', bold: true, color: 'FFFFFF', size: 18 }], { spacing: { after: 0 }, align: AlignmentType.CENTER })], {
             width: 480,
-            shade: NAVY,
+            shade: pc,
             borders: noBorders(),
             margins: { top: 60, bottom: 60, left: 0, right: 0 },
           }),
           cell(
             [
-              p([{ text: day.title, bold: true, color: NAVY, size: 19 }], { spacing: { after: 20 } }),
+              p([{ text: day.title, bold: true, color: pc, size: 19 }], { spacing: { after: 20 } }),
               ...(metaLine ? [p([{ text: metaLine, color: MUTED, size: 15 }], { spacing: { after: 0 } })] : []),
             ],
             { width: innerWidth - 480, borders: noBorders(), valign: VerticalAlignTable.CENTER, margins: { top: 0, bottom: 0, left: 160, right: 0 } }
@@ -278,7 +285,7 @@ function dayCardSimple(day: OFDayPlan) {
       }),
     ],
   });
-  const itemLines = day.items.map(dayItemLine);
+  const itemLines = day.items.map((item) => dayItemLine(item, pal));
   return card([headRow, new Paragraph({ spacing: { after: 60 } }), ...itemLines]);
 }
 
@@ -308,13 +315,14 @@ function inclExclCards(inclusions: string[], exclusions: string[]) {
 }
 
 // ---------- Notes card ----------
-function notesCard(notes: OFNoteItem[]) {
+function notesCard(notes: OFNoteItem[], pal?: DocxPalette) {
+  const c = pal?.dark || NAVY;
   const children = notes.map(
     (n) =>
       new Paragraph({
         spacing: { after: 100 },
         children: [
-          new TextRun({ text: `${n.label}  `, bold: true, color: NAVY, size: 17, font: FONT }),
+          new TextRun({ text: `${n.label}  `, bold: true, color: c, size: 17, font: FONT }),
           new TextRun({ text: n.text, size: 17, color: TEXT, font: FONT }),
         ],
       })
@@ -329,7 +337,9 @@ function notesCard(notes: OFNoteItem[]) {
 // Built as two stacked table rows sharing the same column widths (rather
 // than one cell with mixed shading, which `docx` cells don't support) so
 // each option's two bands still read as one continuous tile.
-function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotelOption[], currency: OFItinerary['currency']) {
+function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotelOption[], currency: OFItinerary['currency'], pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
+  const ac = pal?.accent || ORANGE;
   const innerWidth = PAGE_WIDTH - 400; // minus the card()'s own left/right margins
   const n = options.length;
   const each = Math.floor(innerWidth / n);
@@ -337,7 +347,7 @@ function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotel
   widths[n - 1] += innerWidth - each * n;
 
   const label = [
-    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: cc.componentLabel, bold: true, size: 20, color: NAVY, font: FONT })] }),
+    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: cc.componentLabel, bold: true, size: 20, color: pc, font: FONT })] }),
     ...(cc.componentSub ? [new Paragraph({ spacing: { after: 140 }, children: [new TextRun({ text: cc.componentSub, italics: true, size: 16, color: MUTED, font: FONT })] })] : [new Paragraph({ spacing: { after: 140 }, children: [] })]),
   ];
 
@@ -345,7 +355,7 @@ function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotel
     children: options.map((o, i) =>
       cell(
         [
-          p([{ text: o.label, bold: true, color: NAVY, size: 17 }], { spacing: { after: 60 }, align: AlignmentType.CENTER }),
+          p([{ text: o.label, bold: true, color: pc, size: 17 }], { spacing: { after: 60 }, align: AlignmentType.CENTER }),
           ...(o.perPerson
             ? [
                 p([{ text: 'Per Person', color: MUTED, size: 13 }], { spacing: { after: 10 }, align: AlignmentType.CENTER }),
@@ -362,8 +372,8 @@ function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotel
     children: options.map((o, i) =>
       cell(
         [
-          p([{ text: 'TOTAL PACKAGE COST', bold: true, color: ORANGE, size: 13 }], { spacing: { after: 60 }, align: AlignmentType.CENTER }),
-          p([{ text: formatOfMoney(o.total, currency), bold: true, color: ORANGE, size: 30 }], { spacing: { after: 0 }, align: AlignmentType.CENTER }),
+          p([{ text: 'TOTAL PACKAGE COST', bold: true, color: ac, size: 13 }], { spacing: { after: 60 }, align: AlignmentType.CENTER }),
+          p([{ text: formatOfMoney(o.total, currency), bold: true, color: ac, size: 30 }], { spacing: { after: 0 }, align: AlignmentType.CENTER }),
         ],
         { width: widths[i], shade: CREAM, borders: thinBorders(BORDER), margins: { top: 140, bottom: 160, left: 120, right: 120 } }
       )
@@ -380,7 +390,8 @@ function costComparisonCards(cc: OFItinerary['costComparison'], options: OFHotel
 }
 
 // ---------- Hotel differences card ----------
-function hotelDifferencesCard(rows: OFHotelDifferenceRow[], options: OFHotelOption[]) {
+function hotelDifferencesCard(rows: OFHotelDifferenceRow[], options: OFHotelOption[], pal?: DocxPalette) {
+  const pc = pal?.dark || NAVY;
   const n = options.length;
   const firstWidth = Math.max(1800, Math.round(PAGE_WIDTH * (n <= 2 ? 0.25 : 0.18)));
   const remaining = PAGE_WIDTH - firstWidth;
@@ -402,7 +413,7 @@ function hotelDifferencesCard(rows: OFHotelDifferenceRow[], options: OFHotelOpti
         children: [
           cell([p(r.city, { spacing: { after: 0 } }, 17)], { width: widths[0], borders: thinBorders(BORDER) }),
           ...options.map((_, i) =>
-            cell([p([{ text: (r.values || [])[i] || '', bold: true, color: LINK, size: 17 }], { spacing: { after: 0 } })], { width: widths[1 + i], borders: thinBorders(BORDER) })
+            cell([p([{ text: (r.values || [])[i] || '', bold: true, color: pc, size: 17 }], { spacing: { after: 0 } })], { width: widths[1 + i], borders: thinBorders(BORDER) })
           ),
         ],
       })
@@ -413,60 +424,60 @@ function hotelDifferencesCard(rows: OFHotelDifferenceRow[], options: OFHotelOpti
 // ============================================================================
 // Document assembly — one entry point consumed by itinerary-docx.ts
 // ============================================================================
-export function buildBrandedChildren(data: OFItinerary): (Paragraph | Table)[] {
+export function buildBrandedChildren(data: OFItinerary, pal?: DocxPalette): (Paragraph | Table)[] {
   const children: (Paragraph | Table)[] = [];
   const options = data.hotelOptions;
 
-  children.push(titleCard(data.meta));
+  children.push(titleCard(data.meta, pal));
 
   if (data.tripSummary.length) {
-    children.push(modernHeading('Trip Summary'));
-    children.push(tripSummaryCard(data.tripSummary));
+    children.push(modernHeading('Trip Summary', pal));
+    children.push(tripSummaryCard(data.tripSummary, pal));
   }
 
-  const hotelCards = hotelOptionCards(options);
+  const hotelCards = hotelOptionCards(options, pal);
   if (hotelCards) {
-    children.push(modernHeading(options.filter((o) => o.hotels.length).length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation'));
+    children.push(modernHeading(options.filter((o) => o.hotels.length).length > 1 ? `Hotel Accommodation — ${options.length} Options` : 'Hotel Accommodation', pal));
     children.push(hotelCards);
   }
 
   if (data.flights.length) {
-    children.push(modernHeading('Flights'));
-    children.push(flightsCard(data.flights));
+    children.push(modernHeading('Flights', pal));
+    children.push(flightsCard(data.flights, pal));
   }
 
   if (data.tours.length) {
-    children.push(modernHeading('Tours & Transfers Included'));
+    children.push(modernHeading('Tours & Transfers Included', pal));
     children.push(toursCard(data.tours));
   }
 
   if (data.days.length) {
-    children.push(modernHeading('Day-Wise Itinerary'));
+    children.push(modernHeading('Day-Wise Itinerary', pal));
     data.days.forEach((day) => {
-      children.push(dayCardSimple(day));
+      children.push(dayCardSimple(day, pal));
       children.push(new Paragraph({ spacing: { after: 160 } }));
     });
   }
 
   if (data.inclusions.length || data.exclusions.length) {
-    children.push(modernHeading('Inclusions & Exclusions'));
+    children.push(modernHeading('Inclusions & Exclusions', pal));
     children.push(inclExclCards(data.inclusions, data.exclusions));
   }
 
   if (data.notes.length) {
-    children.push(modernHeading('Important Notes'));
-    children.push(notesCard(data.notes));
+    children.push(modernHeading('Important Notes', pal));
+    children.push(notesCard(data.notes, pal));
   }
 
   const hasCostData = options.some((o) => o.perPerson || o.total);
   if (hasCostData) {
-    children.push(modernHeading('Package Cost — Comparison'));
-    children.push(costComparisonCards(data.costComparison, options, data.currency));
+    children.push(modernHeading('Package Cost — Comparison', pal));
+    children.push(costComparisonCards(data.costComparison, options, data.currency, pal));
   }
 
   if (data.hotelDifferences.length) {
-    children.push(modernHeading('Hotel Differences Between Options'));
-    children.push(hotelDifferencesCard(data.hotelDifferences, options));
+    children.push(modernHeading('Hotel Differences Between Options', pal));
+    children.push(hotelDifferencesCard(data.hotelDifferences, options, pal));
   }
 
   return children;

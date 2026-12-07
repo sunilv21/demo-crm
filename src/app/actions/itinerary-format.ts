@@ -128,6 +128,7 @@ function toPartialItinerary(section: OFSectionKey, out: SectionOutput[SectionKey
       return {
         inclusions: o.inclusions,
         exclusions: o.exclusions,
+        tcs: o.tcs ?? { rate: '', notes: '' },
         notes: o.notes.map((n) => ({ ...n, id: newId() })),
         costComparison: o.costComparison,
       };
