@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
       // Always build the signed URL — bridge uses it to fetch the file
       // directly (avoids large base64 through puppeteer IPC). Fall back to
       // an internal localhost URL when no public base is configured.
-      const effectiveBase = base || `http://localhost:${process.env.PORT || 3000}`;
+      const effectiveBase = base || process.env.NEXT_PUBLIC_APP_URL || 'https://unfoldmaps-crm.vercel.app';
       const { token, expiresAt } = createInvoiceLink(invoiceId);
       const mediaUrl = `${effectiveBase}/api/invoices/${invoiceId}/file?token=${token}&exp=${expiresAt}`;
       await bridgeSendMediaMessage(account.id, to, {
