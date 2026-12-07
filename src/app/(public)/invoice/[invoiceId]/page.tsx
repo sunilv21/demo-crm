@@ -5,6 +5,13 @@ import { format } from 'date-fns';
 import QRCode from 'qrcode';
 import { upiPayLink } from '@/lib/invoice-utils';
 import Image from 'next/image';
+import type { Viewport } from 'next';
+
+// Force a 794px (A4) viewport so mobile browsers zoom-to-fit rather than reflow text.
+export const viewport: Viewport = {
+  width: '794',
+  initialScale: 1,
+};
 
 function fmt(iso?: string | null) {
   if (!iso) return '-';
@@ -44,7 +51,7 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
 
   return (
     <div className="min-h-screen bg-gray-100 py-8 px-4 print:bg-white print:p-0">
-      <div className="max-w-[794px] mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none">
+      <div className="w-[794px] mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none">
 
         {/* ── Header ── */}
         <div className="px-10 pt-8 pb-4">
