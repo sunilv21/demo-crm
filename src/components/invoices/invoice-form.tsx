@@ -67,6 +67,7 @@ interface FormValues {
   discountValue: string;
   notes: string;
   terms: string;
+  authorizedSignatory: string;
   items: LineItemRow[];
 }
 
@@ -99,6 +100,7 @@ export function InvoiceForm({ invoice, clientId: initClientId, bookingId: initBo
   const [clientComboOpen, setClientComboOpen] = useState(false);
   const [addingNewClient, setAddingNewClient] = useState(false);
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string | null>(invoice?.companyLogoUrl ?? null);
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(invoice?.signatureUrl ?? null);
 
   const isEdit = !!invoice;
 
@@ -129,6 +131,7 @@ export function InvoiceForm({ invoice, clientId: initClientId, bookingId: initBo
     discountValue: invoice?.discountValue ? String(invoice.discountValue) : '',
     notes: invoice?.notes || '',
     terms: invoice?.terms || '',
+    authorizedSignatory: invoice?.authorizedSignatory || '',
     items: invoice?.items?.map(i => ({
       description: i.description, hsn: i.hsn || '',
       qty: String(i.qty), unitPrice: String(i.unitPrice), gstRate: String(i.gstRate),
@@ -177,6 +180,8 @@ export function InvoiceForm({ invoice, clientId: initClientId, bookingId: initBo
     if (!watch('companyGstin')) setValue('companyGstin', profile.gstin || '');
     // Bank fields are now filled via account selector — skip auto-fill here
     if (!companyLogoUrl && profile.logoUrl) setCompanyLogoUrl(profile.logoUrl);
+    if (!signatureUrl && profile.signatureUrl) setSignatureUrl(profile.signatureUrl);
+    if (!watch('authorizedSignatory') && profile.authorizedSignatory) setValue('authorizedSignatory', profile.authorizedSignatory);
     if (!watch('notes') && profile.defaultNotes) setValue('notes', profile.defaultNotes);
     if (!watch('terms') && profile.defaultTerms) setValue('terms', profile.defaultTerms);
   }, [companyProfiles, isEdit, setValue, watch, companyLogoUrl]);
@@ -286,6 +291,8 @@ export function InvoiceForm({ invoice, clientId: initClientId, bookingId: initBo
         companyAddress: values.companyAddress || undefined,
         companyGstin: values.companyGstin || undefined,
         companyLogoUrl: companyLogoUrl ?? null,
+        authorizedSignatory: values.authorizedSignatory || undefined,
+        signatureUrl: signatureUrl ?? null,
         issueDate: values.issueDate,
         dueDate: values.dueDate,
         items: lineItems,

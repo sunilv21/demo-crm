@@ -86,6 +86,7 @@ const formSchema = z.object({
   email: z.string().email({ message: 'Invalid email address.' }).optional().or(z.literal('')),
   country: z.string().optional(),
   phone: z.string().min(1, { message: 'Phone is required.' }),
+  altPhone: z.string().optional().or(z.literal('')),
   travelPurpose: z.string().optional(),
   dateOfBirth: optionalDate,
   gender: z.enum(['male', 'female', 'other']).optional(),
@@ -323,6 +324,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
       email: client?.email || '',
       country: client?.phone ? (parsePhoneNumber(client.phone)?.country ?? 'IN') : 'IN',
       phone: client?.phone ? (parsePhoneNumber(client.phone)?.nationalNumber ?? client.phone) : '',
+      altPhone: client?.altPhone || '',
       travelPurpose: client?.travelPurpose || '',
       dateOfBirth: client?.dateOfBirth ? new Date(client.dateOfBirth) : undefined,
       gender: client?.gender,
@@ -385,6 +387,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
 
     // Now, perform specific transformations
     dataToSubmit.phone = phoneNumber?.format('E.164') || values.phone;
+    dataToSubmit.altPhone = values.altPhone || undefined;
     dataToSubmit.avatar = client?.avatar || randomAvatar;
     dataToSubmit.companions = (values.companions || []).map(c => ({
         name: c.name,
@@ -440,6 +443,7 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
       email: '',
       country: 'IN',
       phone: '',
+      altPhone: '',
       travelPurpose: '',
       dateOfBirth: undefined,
       gender: undefined,
@@ -662,6 +666,25 @@ export const ClientForm = React.forwardRef<HTMLFormElement, ClientFormProps>(({ 
                             <Input
                             type="tel"
                             placeholder="Phone number"
+                            {...field}
+                            value={field.value ?? ''}
+                            className={formInputClass}
+                            />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                    />
+                    <FormField
+                    control={form.control}
+                    name="altPhone"
+                    render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                        <FormLabel className={formLabelClass}>Alternate Phone</FormLabel>
+                        <FormControl>
+                            <Input
+                            type="tel"
+                            placeholder="Alternate contact number"
                             {...field}
                             value={field.value ?? ''}
                             className={formInputClass}

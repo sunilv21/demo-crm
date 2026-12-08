@@ -30,6 +30,7 @@ const FIELD_ALIASES: Record<string, string[]> = {
   name: ['name', 'clientname', 'fullname', 'customername'],
   email: ['email', 'emailaddress', 'mail'],
   phone: ['phone', 'mobile', 'contact', 'phonenumber', 'mobilenumber', 'whatsapp', 'contactnumber'],
+  altPhone: ['altphone', 'alternatephone', 'alternatemobile', 'phone2', 'mobile2', 'secondphone', 'alternateno', 'altno', 'altcontact'],
   nationality: ['nationality'],
   preferredDestination: ['destination', 'preferreddestination', 'preferreddestinations'],
   travelPurpose: ['travelpurpose', 'purpose'],
@@ -43,7 +44,7 @@ const FIELD_ALIASES: Record<string, string[]> = {
 };
 
 const TEMPLATE_HEADERS = [
-  'Name', 'Email', 'Phone', 'Nationality', 'Destination', 'Travel Purpose',
+  'Name', 'Email', 'Phone', 'Alt Phone', 'Nationality', 'Destination', 'Travel Purpose',
   'Status', 'PAX', 'Budget', 'Gender', 'DOB', 'Notes', 'Organization',
 ];
 
@@ -150,6 +151,7 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
           name,
           email: raw.email || '',
           phone: raw.phone || '',
+          altPhone: raw.altPhone || undefined,
           status,
           nationality: raw.nationality || undefined,
           preferredDestination: raw.preferredDestination || undefined,
@@ -176,7 +178,7 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
   const downloadTemplate = () => {
     const sample = [
       TEMPLATE_HEADERS,
-      ['Riya Sharma', 'riya@example.com', '+919876543210', 'Indian', 'Dubai', 'leisure', 'prospect', '2', '150000', 'female', '1995-04-12', 'VIP client', 'Acme Corp'],
+      ['Riya Sharma', 'riya@example.com', '+919876543210', '+919812345678', 'Indian', 'Dubai', 'leisure', 'prospect', '2', '150000', 'female', '1995-04-12', 'VIP client', 'Acme Corp'],
     ];
     const csv = sample.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -268,7 +270,7 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
 
           <p className="text-xs text-muted-foreground">
             Accepts .csv, .xlsx, .xls. The first row must be headers. <span className="font-medium">Name</span> is required;
-            Email, Phone, Nationality, Destination, Travel Purpose, Status, PAX, Budget, Gender, DOB and Notes are optional.
+            Email, Phone, Alt Phone, Nationality, Destination, Travel Purpose, Status, PAX, Budget, Gender, DOB and Notes are optional.
             {defaultOrganizationName
               ? ` Every imported client will be added to ${defaultOrganizationName}.`
               : ' An Organization cell links the client to a matching existing organization by name.'}

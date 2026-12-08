@@ -303,8 +303,14 @@ function InvoiceDocument({ invoice, qrDataUri }: Props) {
       // Authorised Signatory — right-aligned, below totals
       React.createElement(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 64 } },
         React.createElement(View, { style: { width: 160, alignItems: 'center' } },
+          invoice.signatureUrl
+            ? React.createElement(Image, { src: invoice.signatureUrl, style: { width: 120, height: 48, objectFit: 'contain', marginBottom: 4 } })
+            : null,
           React.createElement(View, { style: { borderBottomWidth: 1, borderBottomColor: TEXT, width: '100%', marginBottom: 4 } }),
           React.createElement(Text, { style: { ...boldStyle, fontSize: 8, color: TEXT, textAlign: 'center' } }, 'AUTHORISED SIGNATORY'),
+          invoice.authorizedSignatory
+            ? React.createElement(Text, { style: { fontSize: 7.5, color: TEXT, textAlign: 'center', marginTop: 2 } }, invoice.authorizedSignatory)
+            : null,
           React.createElement(Text, { style: { fontSize: 7.5, color: MUTED, textAlign: 'center', marginTop: 2 } }, invoice.companyName || ''),
         ),
       ),

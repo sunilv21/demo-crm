@@ -7,9 +7,9 @@ import { upiPayLink } from '@/lib/invoice-utils';
 import Image from 'next/image';
 import type { Viewport } from 'next';
 
-// Force a 794px (A4) viewport so mobile browsers zoom-to-fit rather than reflow text.
+// Force a fixed viewport so mobile browsers zoom-to-fit rather than reflow text.
 export const viewport: Viewport = {
-  width: '794',
+  width: '675',
   initialScale: 1,
 };
 
@@ -51,7 +51,7 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
 
   return (
     <div className="min-h-screen bg-gray-100 py-8 px-4 print:bg-white print:p-0">
-      <div className="w-[794px] mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none">
+      <div className="w-[675px] mx-auto bg-white shadow-xl rounded-lg overflow-hidden print:shadow-none">
 
         {/* ── Header ── */}
         <div className="px-10 pt-8 pb-4">
@@ -209,8 +209,14 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
         {/* ── Authorised Signatory ── */}
         <div className="mx-10 mb-6 flex justify-end">
           <div className="w-44 text-center">
+            {invoice.signatureUrl && (
+              <img src={invoice.signatureUrl} alt="Signature" className="h-12 mx-auto object-contain mb-1" />
+            )}
             <div className="border-b border-gray-700 mb-1.5" />
             <p className="text-xs font-bold text-gray-700 uppercase">Authorised Signatory</p>
+            {invoice.authorizedSignatory && (
+              <p className="text-xs font-medium text-gray-700 mt-0.5">{invoice.authorizedSignatory}</p>
+            )}
             <p className="text-xs text-gray-500 mt-0.5">{invoice.companyName}</p>
           </div>
         </div>
@@ -220,8 +226,12 @@ export default async function PublicInvoicePage({ params }: { params: Promise<{ 
           <div className="mx-10 mb-6 space-y-3 text-xs">
             {invoice.terms && (
               <div>
-                <p className="font-bold text-gray-600 uppercase text-[10px] mb-0.5">Terms & Conditions</p>
-                <p className="text-gray-500 leading-relaxed">{invoice.terms}</p>
+                <p className="font-bold text-gray-600 uppercase text-[10px] mb-1">Terms & Conditions</p>
+                <ol className="list-decimal list-inside space-y-0.5 text-gray-500 leading-relaxed">
+                  {invoice.terms.split('\n').filter((l: string) => l.trim()).map((line: string, i: number) => (
+                    <li key={i}>{line.replace(/^\s*(\d+[\.\)]\s*|[•\-\*]\s*)/, '')}</li>
+                  ))}
+                </ol>
               </div>
             )}
             {invoice.notes && (

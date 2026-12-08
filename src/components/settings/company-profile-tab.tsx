@@ -33,8 +33,9 @@ const schema = z.object({
   address:      z.string().max(500).optional().or(z.literal('')),
   website:      z.string().url('Invalid URL').or(z.literal('')),
   gstin:        z.string().max(15).optional().or(z.literal('')),
-  defaultNotes: z.string().max(1000).optional().or(z.literal('')),
-  defaultTerms: z.string().max(1000).optional().or(z.literal('')),
+  defaultNotes:          z.string().max(1000).optional().or(z.literal('')),
+  defaultTerms:          z.string().max(1000).optional().or(z.literal('')),
+  authorizedSignatory:   z.string().max(100).optional().or(z.literal('')),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -60,6 +61,8 @@ interface CompanyProfile {
   bankAccounts?: BankAccountEntry[];
   defaultNotes?: string;
   defaultTerms?: string;
+  authorizedSignatory?: string;
+  signatureUrl?: string | null;
   logoUrl?: string | null;
   isDefault?: boolean;
   createdAt?: any;
@@ -92,7 +95,10 @@ export function CompanyProfileTab() {
     return 0;
   });
 
-  const emptyForm = { name: '', email: '', phone: '', address: '', website: '', gstin: '', defaultNotes: '', defaultTerms: '' };
+  const emptyForm = { name: '', email: '', phone: '', address: '', website: '', gstin: '', defaultNotes: '', defaultTerms: '', authorizedSignatory: '' };
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [isUploadingSig, setIsUploadingSig] = useState(false);
+  const sigInputRef = useRef<HTMLInputElement>(null);
   const [bankAccounts, setBankAccounts] = useState<BankAccountEntry[]>([]);
   const [bankDialogOpen, setBankDialogOpen] = useState(false);
   const [editingBank, setEditingBank] = useState<BankAccountEntry | null>(null);
@@ -106,6 +112,7 @@ export function CompanyProfileTab() {
   function openNew() {
     setEditing(null);
     setLogoUrl(null);
+    setSignatureUrl(null);
     setBankAccounts([]);
     form.reset(emptyForm);
     setDialogOpen(true);
@@ -114,12 +121,14 @@ export function CompanyProfileTab() {
   function openEdit(profile: CompanyProfile) {
     setEditing(profile);
     setLogoUrl(profile.logoUrl ?? null);
+    setSignatureUrl(profile.signatureUrl ?? null);
     setBankAccounts(profile.bankAccounts ?? []);
     form.reset({
       name: profile.name ?? '', email: profile.email ?? '',
       phone: profile.phone ?? '', address: profile.address ?? '',
       website: profile.website ?? '', gstin: profile.gstin ?? '',
       defaultNotes: profile.defaultNotes ?? '', defaultTerms: profile.defaultTerms ?? '',
+      authorizedSignatory: profile.authorizedSignatory ?? '',
     });
     setDialogOpen(true);
   }
@@ -156,16 +165,28 @@ export function CompanyProfileTab() {
     if (!file || !firestore || !user) return;
     setIsUploading(true);
     try {
-      const result = await uploadToMediaLibrary(
-        file, firestore, user.uid,
-        user.displayName || user.email || user.uid, 'company'
-      );
+      const result = await uploadToMediaLibrary(file, firestore, user.uid, user.displayName || user.email || user.uid, 'company');
       setLogoUrl(result.url);
     } catch (err: any) {
       toast({ title: 'Upload failed', description: err?.message, variant: 'destructive' });
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
+  async function handleSignatureUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !firestore || !user) return;
+    setIsUploadingSig(true);
+    try {
+      const result = await uploadToMediaLibrary(file, firestore, user.uid, user.displayName || user.email || user.uid, 'company');
+      setSignatureUrl(result.url);
+    } catch (err: any) {
+      toast({ title: 'Upload failed', description: err?.message, variant: 'destructive' });
+    } finally {
+      setIsUploadingSig(false);
+      if (sigInputRef.current) sigInputRef.current.value = '';
     }
   }
 
@@ -176,13 +197,13 @@ export function CompanyProfileTab() {
       const isFirst = list.length === 0 && !editing;
       if (editing) {
         await updateDoc(doc(firestore, 'company_profiles', editing.id), {
-          ...values, logoUrl: logoUrl ?? null, bankAccounts, updatedAt: serverTimestamp(),
+          ...values, logoUrl: logoUrl ?? null, signatureUrl: signatureUrl ?? null, bankAccounts, updatedAt: serverTimestamp(),
         });
         toast({ title: 'Profile updated' });
       } else {
         const newRef = doc(collection(firestore, 'company_profiles'));
         await setDoc(newRef, {
-          ...values, logoUrl: logoUrl ?? null, bankAccounts,
+          ...values, logoUrl: logoUrl ?? null, signatureUrl: signatureUrl ?? null, bankAccounts,
           isDefault: isFirst,
           createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
         });
@@ -604,6 +625,45 @@ export function CompanyProfileTab() {
                     <FormMessage />
                   </FormItem>
                 )} />
+              </div>
+
+              {/* Authorised Signatory */}
+              <div className="border-t pt-4 space-y-3">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Authorised Signatory</p>
+                <FormField control={form.control} name="authorizedSignatory" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Signatory Name</FormLabel>
+                    <FormControl><Input placeholder="e.g. Ramesh Kumar (Director)" {...field} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium leading-none">Signature / Stamp Image</p>
+                  <p className="text-xs text-muted-foreground">Upload a PNG/JPG of your signature or company stamp (transparent background recommended).</p>
+                  <input ref={sigInputRef} type="file" accept="image/*" className="hidden" onChange={handleSignatureUpload} />
+                  <div className="flex items-center gap-4">
+                    {signatureUrl ? (
+                      <div className="relative h-16 w-40 rounded border bg-muted/30 flex items-center justify-center overflow-hidden">
+                        <Image src={signatureUrl} alt="Signature" fill className="object-contain p-1" />
+                        <button
+                          type="button"
+                          onClick={() => setSignatureUrl(null)}
+                          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground shadow"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="h-16 w-40 rounded border border-dashed bg-muted/10 flex items-center justify-center text-xs text-muted-foreground">
+                        No image
+                      </div>
+                    )}
+                    <Button type="button" variant="outline" size="sm" disabled={isUploadingSig} onClick={() => sigInputRef.current?.click()}>
+                      {isUploadingSig ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                      Upload
+                    </Button>
+                  </div>
+                </div>
               </div>
 
               <DialogFooter>

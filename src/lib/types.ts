@@ -171,6 +171,7 @@ export type Client = {
   organizationId?: string;
   email?: string;
   phone: string;
+  altPhone?: string;
   // Last 10 digits of `phone`, stripped of formatting/country-code — lets a
   // duplicate-phone check match regardless of how the number was formatted.
   // See normalizePhoneDigits() in lib/utils.ts. Set by ClientForm; may be
@@ -545,6 +546,8 @@ export type Invoice = {
   companyAddress?: string;
   companyGstin?: string;
   companyLogoUrl?: string | null;
+  authorizedSignatory?: string;
+  signatureUrl?: string | null;
 
   issueDate: string;
   dueDate: string;

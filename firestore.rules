@@ -3,7 +3,7 @@
  * @file firestore.rules
  * @description Firestore Security Rules for the Unfold Maps CRM application.
  *
- * @version 6
+ * @version 7
  *
  * Simplified ruleset. Internal-CRM trust model:
  *   • All signed-in users can READ everything except invoices.
@@ -12,6 +12,11 @@
  *   • Critical sensitive fields on /users (role, salary, shift, monthlyLeaveCap)
  *     are locked to Admin-only writes via direct equality checks (no diff() —
  *     simpler & more compatible).
+ *
+ * v7: clients.altPhone, invoices.authorizedSignatory/signatureUrl,
+ *     company_profiles.authorizedSignatory/signatureUrl — covered by existing
+ *     document-level rules; no structural changes needed.
+ *     Public invoice page reads via adminDb() (Admin SDK, bypasses rules).
  */
 rules_version = '2';
 service cloud.firestore {
