@@ -183,7 +183,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" description="Welcome to Unfold Maps CRM." />
+      <PageHeader title="Dashboard" description="Welcome to Sky Visa CRM." />
       <div
         className={`grid gap-4 md:grid-cols-2 ${
           canViewRevenue ? 'lg:grid-cols-5' : 'lg:grid-cols-3'

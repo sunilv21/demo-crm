@@ -16,8 +16,8 @@ const openSans = Open_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'Unfold Maps CRM',
-  description: 'CRM for Unfold Maps — travel agency & visa services',
+  title: 'Sky Visa CRM',
+  description: 'CRM for Sky Tours & Visa Consultant — travel agency & visa services',
   icons: { icon: '/favicon.png' },
 };
 

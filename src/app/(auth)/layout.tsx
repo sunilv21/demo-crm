@@ -43,7 +43,7 @@ export default function AuthLayout({
           {/* LEFT: Auth Content */}
           <div className="flex flex-col items-start text-white">
             <h1 className="text-4xl font-bold tracking-tight">
-              Welcome to Unfold Maps CRM
+              Welcome to Sky Visa CRM
             </h1>
             <p className="mt-2 max-w-md text-white/80">
               Your all-in-one solution for managing travel clients.
@@ -59,7 +59,7 @@ export default function AuthLayout({
             <div className="relative">
               <Image
                 src="/wordmark.png"
-                alt="Unfold Maps"
+                alt="Sky Visa"
                 width={700}
                 height={420}
                 priority

@@ -18,11 +18,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { UploadCloud, FileDown, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { UploadCloud, FileDown, Loader2, CheckCircle2, AlertTriangle, CalendarIcon } from 'lucide-react';
 import { useFirestore, useUser, useAppUser } from '@/firebase';
-import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { normalizePhoneDigits, cn } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format } from 'date-fns';
 
 // Canonical client field ← accepted header aliases (all matched case-insensitively,
 // ignoring spaces/underscores).
@@ -79,12 +92,23 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [parsing, setParsing] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [overrideStatus, setOverrideStatus] = useState<string>('keep');
+  const [createdDate, setCreatedDate] = useState<Date | undefined>(undefined);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [uploadedCount, setUploadedCount] = useState(0);
+  const [totalToImport, setTotalToImport] = useState(0);
+  const [importPhase, setImportPhase] = useState<'idle' | 'checking' | 'uploading'>('idle');
 
   const validRows = rows.filter((r) => r.valid);
 
   const reset = () => {
     setFileName('');
     setRows([]);
+    setOverrideStatus('keep');
+    setCreatedDate(undefined);
+    setUploadedCount(0);
+    setTotalToImport(0);
+    setImportPhase('idle');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -151,6 +175,7 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
           name,
           email: raw.email || '',
           phone: raw.phone || '',
+          phoneDigits: normalizePhoneDigits(raw.phone) || undefined,
           altPhone: raw.altPhone || undefined,
           status,
           nationality: raw.nationality || undefined,
@@ -193,36 +218,86 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
   const handleImport = async () => {
     if (!firestore || !user || validRows.length === 0) return;
     setImporting(true);
+    setImportPhase('checking');
+    setUploadedCount(0);
+    setTotalToImport(0);
     try {
+      // Build dedup sets from existing clients (phone digits + email).
+      const existingSnap = await getDocs(collection(firestore, 'clients'));
+      const existingPhones = new Set<string>();
+      const existingEmails = new Set<string>();
+      existingSnap.forEach((d) => {
+        const data = d.data();
+        if (data.phoneDigits) existingPhones.add(data.phoneDigits as string);
+        if (data.email) existingEmails.add((data.email as string).toLowerCase().trim());
+      });
+
+      // Filter out rows that already exist, also dedup within the file itself.
+      let skippedDupes = 0;
+      const rowsToImport: ParsedRow[] = [];
+      for (const row of validRows) {
+        const phone = row.data.phoneDigits;
+        const email = row.data.email?.toLowerCase().trim();
+        const isDupe =
+          (phone && existingPhones.has(phone)) ||
+          (email && email.length > 0 && existingEmails.has(email));
+        if (isDupe) {
+          skippedDupes++;
+          continue;
+        }
+        // Track so within-file duplicates are also caught.
+        if (phone) existingPhones.add(phone);
+        if (email && email.length > 0) existingEmails.add(email);
+        rowsToImport.push(row);
+      }
+
       // Match an "Organization" cell to an existing org by name (case-insensitive).
       const orgByName = new Map(organizations.map((o) => [o.name.toLowerCase(), o.id]));
 
-      // writeBatch caps at 500 ops; chunk to be safe.
-      const CHUNK = 400;
-      for (let i = 0; i < validRows.length; i += CHUNK) {
+      // Build all batches first, then commit them all in parallel.
+      // Firestore caps at 500 ops per batch; 490 gives a safe margin.
+      const CHUNK = 490;
+      const batches: ReturnType<typeof writeBatch>[] = [];
+      for (let i = 0; i < rowsToImport.length; i += CHUNK) {
         const batch = writeBatch(firestore);
-        validRows.slice(i, i + CHUNK).forEach((row) => {
+        rowsToImport.slice(i, i + CHUNK).forEach((row) => {
           const ref = doc(collection(firestore, 'clients'));
-          // Org-page import pins every row to that org; otherwise match by name.
           const orgId = defaultOrganizationId ?? (row.orgName ? orgByName.get(row.orgName.toLowerCase()) : undefined);
           const payload: Record<string, any> = {
             ...row.data,
+            ...(overrideStatus !== 'keep' && { status: overrideStatus }),
             organizationId: orgId ?? null,
             avatar: '',
-            // Non-admins own the clients they import (so they appear in their list).
             assignedEmployees: isAdminOrManager ? null : [user.uid],
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
+            createdAt: createdDate ? Timestamp.fromDate(createdDate) : serverTimestamp(),
+            updatedAt: createdDate ? Timestamp.fromDate(createdDate) : serverTimestamp(),
             createdBy: user.uid,
             updatedBy: user.uid,
           };
-          // Firestore rejects undefined values.
           Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
           batch.set(ref, payload);
         });
-        await batch.commit();
+        batches.push(batch);
       }
-      toast({ title: 'Clients imported', description: `${validRows.length} client${validRows.length > 1 ? 's' : ''} added.` });
+      // Commit all batches in parallel, tracking progress as each one lands.
+      const BATCH_SIZE = CHUNK;
+      setImportPhase('uploading');
+      setTotalToImport(rowsToImport.length);
+      setUploadedCount(0);
+      let done = 0;
+      await Promise.all(
+        batches.map((b, i) =>
+          b.commit().then(() => {
+            done += Math.min(BATCH_SIZE, rowsToImport.length - i * BATCH_SIZE);
+            setUploadedCount(done);
+          })
+        )
+      );
+
+      const importedCount = rowsToImport.length;
+      let description = `${importedCount} client${importedCount !== 1 ? 's' : ''} added.`;
+      if (skippedDupes > 0) description += ` ${skippedDupes} skipped (already in CRM).`;
+      toast({ title: 'Clients imported', description });
       reset();
       onOpenChange(false);
     } catch (err: any) {
@@ -236,7 +311,7 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
-      <DialogContent className="md:max-w-3xl w-[95vw] max-h-[90vh] overflow-y-auto">
+      <DialogContent className="md:max-w-5xl w-[95vw] max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {defaultOrganizationName
@@ -266,6 +341,55 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
               Download Template
             </Button>
             {fileName && <span className="text-sm text-muted-foreground">{fileName}</span>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <div className="flex items-center gap-3">
+              <Label className="text-sm shrink-0">Status for all clients:</Label>
+              <Select value={overrideStatus} onValueChange={setOverrideStatus}>
+                <SelectTrigger className="w-44 h-8 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="keep">Keep from file</SelectItem>
+                  <SelectItem value="lead">Lead</SelectItem>
+                  <SelectItem value="prospect">Prospect</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Label className="text-sm shrink-0">Created date:</Label>
+              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn('w-44 h-8 text-sm justify-start font-normal', !createdDate && 'text-muted-foreground')}
+                  >
+                    <CalendarIcon className="mr-2 h-3.5 w-3.5" />
+                    {createdDate ? format(createdDate, 'dd MMM yyyy') : 'Today (default)'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={createdDate}
+                    onSelect={(d) => { setCreatedDate(d); setDatePickerOpen(false); }}
+                    disabled={(d) => d > new Date()}
+                    initialFocus
+                  />
+                  {createdDate && (
+                    <div className="p-2 border-t">
+                      <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => { setCreatedDate(undefined); setDatePickerOpen(false); }}>
+                        Reset to today
+                      </Button>
+                    </div>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
 
           <p className="text-xs text-muted-foreground">
@@ -313,6 +437,38 @@ export function ImportClientsDialog({ open, onOpenChange, organizations = [], de
             </>
           )}
         </div>
+
+        {importing && (
+          <div className="rounded-lg border bg-muted/30 px-4 py-3 space-y-2">
+            {importPhase === 'checking' ? (
+              <>
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  Checking for duplicates…
+                </div>
+                <Progress value={undefined} className="h-2 animate-pulse" />
+                <p className="text-xs text-muted-foreground">Fetching existing clients to skip duplicates.</p>
+              </>
+            ) : importPhase === 'uploading' && totalToImport > 0 ? (
+              <>
+                <div className="flex items-center justify-between text-sm font-medium">
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    Uploading clients…
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {uploadedCount.toLocaleString()} / {totalToImport.toLocaleString()}
+                  </span>
+                </div>
+                <Progress value={Math.round((uploadedCount / totalToImport) * 100)} className="h-2.5" />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>{Math.round((uploadedCount / totalToImport) * 100)}% complete</span>
+                  <span>{(totalToImport - uploadedCount).toLocaleString()} remaining</span>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onOpenChange(false); }} disabled={importing}>Cancel</Button>

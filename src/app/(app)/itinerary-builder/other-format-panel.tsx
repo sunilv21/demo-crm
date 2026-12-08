@@ -1173,7 +1173,7 @@ function OtherFormatPreview({ data }: { data: OFItinerary }) {
           React and the other to OOXML. */}
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
+        <img src="/sky.png" alt="Sky Visa" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{company.name}</div>
@@ -1503,7 +1503,7 @@ function OtherFormatPreviewModern({ data }: { data: OFItinerary }) {
       <div className="h-1" style={{ background: `linear-gradient(90deg, ${theme.primary}, ${theme.accent})` }} />
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={130} height={72} className="flex-shrink-0 object-contain" />
+        <img src="/sky.png" alt="Sky Visa" width={130} height={72} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{company.name}</div>
@@ -1899,7 +1899,7 @@ function OtherFormatPreviewBranded({ data }: { data: OFItinerary }) {
       {/* Same letterhead every template uses — brand identity stays fixed. */}
       <div className="of-letterhead">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" width={115} height={64} className="flex-shrink-0 object-contain" />
+        <img src="/sky.png" alt="Sky Visa" width={115} height={64} className="flex-shrink-0 object-contain" />
         <div className="of-letterhead-divider" />
         <div>
           <div className="of-letterhead-name">{company.name}</div>

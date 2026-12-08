@@ -187,7 +187,7 @@ export function MailboxForm({ mailbox, onSuccess, onCancel }: MailboxFormProps) 
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Display Name *</FormLabel>
-                <FormControl><Input placeholder="Unfold Maps Bookings" {...field} /></FormControl>
+                <FormControl><Input placeholder="Sky Visa Bookings" {...field} /></FormControl>
                 <FormMessage />
               </FormItem>
             )}

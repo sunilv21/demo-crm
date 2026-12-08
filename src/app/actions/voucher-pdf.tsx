@@ -38,7 +38,7 @@ const STATUS_STYLE: Record<BookingStatus, { label: string; icon: string; color: 
   draft: { label: 'DRAFT BOOKING', icon: 'ℹ', color: MUTED },
 };
 
-const AGENCY_LABEL = 'Unfold Maps';
+const AGENCY_LABEL = 'Sky Tours & Visa Consultant.';
 
 const DEFAULT_TERMS_LEFT = [
   'Booking is CONFIRMED. Standard hotel check-in / check-out timings apply.',

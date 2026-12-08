@@ -92,7 +92,7 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
       {/* ================= Header ================= */}
       <div className="inv-head">
         <div className="inv-brand">
-          <img src="/Unfoldmaps-logo.png" alt="Unfold Maps" className="inv-logo" />
+          <img src="/sky.png" alt="Sky Visa" className="inv-logo" />
         </div>
         <div className="inv-co">
           <div className="inv-co-name">{company.name}</div>
@@ -123,7 +123,7 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
           <div className="inv-card-title">Trip Overview</div>
           <div className="inv-row"><span className="k">Total Bookings</span><span className="c">:</span><span className="v">{sortedBookings.length}</span></div>
           <div className="inv-row"><span className="k">Travel Dates</span><span className="c">:</span><span className="v">{travelRange}</span></div>
-          <div className="inv-row"><span className="k">Prepared By</span><span className="c">:</span><span className="v">Unfold Maps</span></div>
+          <div className="inv-row"><span className="k">Prepared By</span><span className="c">:</span><span className="v">Sky Tours & Visa Consultant.</span></div>
           <div className="inv-row"><span className="k">Currency</span><span className="c">:</span><span className="v">INR (₹)</span></div>
         </div>
       </div>
@@ -241,7 +241,7 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
         )}
         <div className="inv-card inv-desc">
           <div className="inv-card-title"><FileText size={15} /> Description</div>
-          <p>This is the summary of all bookings made with Unfold Maps.</p>
+          <p>This is the summary of all bookings made with Sky Tours & Visa Consultant.</p>
           <p>All services are confirmed and subject to terms and conditions mentioned by the respective airlines and hotels.</p>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function PrintableBookings({ client, bookings, settings }: PrintableBooki
           </ul>
         </div>
         <div className="inv-thanks">
-          <div className="inv-thanks-1">Thank you for choosing Unfold Maps.</div>
+          <div className="inv-thanks-1">Thank you for choosing Sky Tours & Visa Consultant.</div>
           <div className="inv-thanks-2">We wish you a safe and pleasant journey!</div>
           <div className="inv-sign">
             <div className="inv-sign-line"></div>

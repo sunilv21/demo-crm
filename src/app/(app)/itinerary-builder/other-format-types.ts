@@ -33,11 +33,11 @@ export const OF_SECTION_LABELS: Record<OFSectionKey, string> = {
 // the reference letterhead (logo + name + address + contact line). Not
 // user-editable per document, same spirit as the Brochure tab's BrandStrip.
 export const AGENCY = {
-  name: 'Unfold Maps',
-  address: 'Indore, Madhya Pradesh, India',
-  email: 'info@unfoldmaps.com',
-  phones: ['+91 6232369979', '+91 6232369075'],
-  web: 'unfoldmaps.com',
+  name: 'Sky Tours & Visa Consultant.',
+  address: '2nd Floor, Orbit Mall, 282, Near C-21 Mall, Indore, Madhya Pradesh - 452010',
+  email: 'info@skyvisa.in',
+  phones: ['+91 88272 22177', '+91 85168 63796', '+91 88275 81621'],
+  web: 'www.skyvisa.in',
 } as const;
 
 export type OFMeta = {

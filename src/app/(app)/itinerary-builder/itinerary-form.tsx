@@ -1084,7 +1084,7 @@ function ItineraryStyles() {
   return (
     <style jsx global>{`
       .itin-doc {
-        /* Unfold Maps brand palette */
+        /* brand palette */
         --brand-blue: #01A5A6;
         --brand-blue-deep: #018a8b;
         --brand-blue-light: #BBDEF1;

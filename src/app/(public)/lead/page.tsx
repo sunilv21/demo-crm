@@ -43,7 +43,7 @@ function LeadCapture() {
     <div className="relative z-10 min-h-screen w-full flex flex-col justify-start py-8 sm:py-12 overflow-y-auto sm:items-center sm:justify-center">
       <div className="container max-w-2xl w-full">
         <div className="flex flex-col items-center text-center mb-8">
-          <Image src="/favicon.ico" alt="Unfold Maps" width={100} height={48} className="h-12 w-auto mb-4" />
+          <Image src="/favicon.ico" alt="Sky Visa" width={100} height={48} className="h-12 w-auto mb-4" />
           <h1 className="text-4xl font-bold tracking-tight text-white">Get in Touch</h1>
           <p className="text-lg text-white/80 mt-2">
             Share a few details and our travel experts will reach out to plan your trip.
@@ -54,7 +54,7 @@ function LeadCapture() {
           <LeadForm onSubmit={handleSubmit} isPublicForm source={source} isSubmitting={isSubmitting} />
         </div>
 
-        <p className="text-center text-xs text-white/60 mt-8">Powered by Unfold Maps</p>
+        <p className="text-center text-xs text-white/60 mt-8">Powered by Sky Visa</p>
       </div>
     </div>
   );

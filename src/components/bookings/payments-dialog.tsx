@@ -318,7 +318,7 @@ function receiptHTML(
     .sign{text-align:center;} .sign .line{border-top:1px solid #9ca3af;width:180px;margin:24px auto 4px;}
   </style></head><body>
     <div class="head">
-      <img class="logo" src="/Unfoldmaps-logo.png" alt="Unfold Maps" onerror="this.style.display='none'"/>
+      <img class="logo" src="/sky.png" alt="Sky Visa" onerror="this.style.display='none'"/>
       <div class="co">
         <div class="co-name">${company.name}</div>
         <div class="co-line">${company.address}</div>

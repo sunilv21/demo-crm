@@ -178,7 +178,7 @@ export function AppSidebarNav({ isMobile = false }: { isMobile?: boolean }) {
         )}
       >
         <Link href="/" className="flex items-center gap-2 font-semibold">
-          <Image src="/wordmark.png" alt="Unfold Maps" width={160} height={48} className="h-10 w-auto object-contain" />
+          <Image src="/wordmark.png" alt="Sky Visa" width={160} height={48} className="h-10 w-auto object-contain" />
         </Link>
       </div>
       {role === 'finance' && (

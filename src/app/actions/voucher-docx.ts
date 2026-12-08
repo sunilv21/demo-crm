@@ -42,7 +42,7 @@ const TERMS_RIGHT = [
 
 // The sample's "Agency" line names the booking desk, distinct from the
 // letterhead's registered company name — given verbatim in the reference.
-const AGENCY_LABEL = 'Unfold Maps';
+const AGENCY_LABEL = 'Sky Tours & Visa Consultant.';
 
 const STATUS_STYLE: Record<BookingStatus, { label: string; icon: string; color: string }> = {
   confirmed: { label: 'BOOKING CONFIRMED', icon: '✓', color: GREEN },
